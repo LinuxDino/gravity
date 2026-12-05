@@ -68,6 +68,8 @@ const ROCK_PULL := 30.0
 
 # --- Buildings (tier 1 automation) ------------------------------------------
 const BUILDINGS := {
+	"workbench": {"name": "Workbench", "cost": {"rock": 10, "metal": 3},
+		"desc": "Craft by hand: wire, plates, circuits and Research Data."},
 	"miner": {"name": "Auto-Miner", "cost": {"rock": 12, "metal": 4},
 		"desc": "Drills a shaft straight down and spits out rocks."},
 	"magnet": {"name": "Rock Magnet", "cost": {"rock": 8, "metal": 2},
@@ -89,7 +91,7 @@ const BUILDINGS := {
 }
 ## Ghost/placement keeps at least this far (m) from the builder.
 const BUILD_MIN_DISTANCE := 5.0
-const BUILD_ORDER: Array[String] = ["miner", "magnet", "cannon", "fabricator", "launchpad", "collector", "uplink", "dronebay", "beacon"]
+const BUILD_ORDER: Array[String] = ["miner", "magnet", "cannon", "workbench", "fabricator", "launchpad", "collector", "uplink", "dronebay", "beacon"]
 
 # --- Galaxy (Act 5-6) ----------------------------------------------------------
 const DRONES_PER_BAY := 3
@@ -145,6 +147,24 @@ const RECIPES := {
 	"circuit": {"in": {"metal": 3, "crystal": 2}, "time": 4.0},
 	"thruster": {"in": {"plate": 2, "circuit": 1}, "time": 6.0},
 }
+## Workbench (hand crafting). One table for the UI and the host check.
+## out: what you get, in: what it costs, unlock: skill needed ("" = always).
+const CRAFT := {
+	"wire": {"name": "Copper Wire", "in": {"copper": 2}, "out": {"wire": 3}, "unlock": "",
+		"desc": "Spools of wire. Conveyors and cheap circuits need it."},
+	"plate": {"name": "Hull Plate", "in": {"rock": 4, "metal": 2}, "out": {"plate": 1}, "unlock": "",
+		"desc": "Bent, bolted, good enough for space."},
+	"circuit": {"name": "Circuit (wired)", "in": {"metal": 1, "wire": 2, "crystal": 1}, "out": {"circuit": 1}, "unlock": "",
+		"desc": "Cheaper than the Fabricator's recipe if you have wire."},
+	"thruster": {"name": "Thruster", "in": {"plate": 2, "circuit": 1}, "out": {"thruster": 1}, "unlock": "",
+		"desc": "Points fire the other way."},
+	"research": {"name": "Research Data", "in": {"gold": 2, "crystal": 2}, "out": {"research": 1}, "unlock": "",
+		"desc": "Gold-plated science. Spend it in the skill tree."},
+	"research_bulk": {"name": "Research Data x3", "in": {"gold": 5, "crystal": 4, "circuit": 1}, "out": {"research": 3}, "unlock": "lab_rat",
+		"desc": "Bulk science. Needs the Lab Rat skill."},
+}
+## How close you must stand to use a workbench.
+const WORKBENCH_RANGE := 4.5
 const SHIP_GRAB_RANGE := 45.0
 const SHIP_HOLD_DISTANCE := 10.0
 const SHIP_THROW_SPEED := 45.0

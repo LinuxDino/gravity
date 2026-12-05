@@ -5,6 +5,7 @@ extends Node3D
 ## Logic runs on the host (host_tick); position/aim/working are synced.
 
 const SCRIPTS := {
+	"workbench": "res://scripts/buildings/workbench.gd",
 	"miner": "res://scripts/buildings/miner.gd",
 	"magnet": "res://scripts/buildings/magnet.gd",
 	"cannon": "res://scripts/buildings/cannon.gd",

@@ -85,3 +85,35 @@ func test_magnet_pulls_rocks_to_cannon() -> void:
 	await _frames(180)
 	assert_true(is_instance_valid(r) and r.global_position.distance_to(c.intake_point()) < d0, "rock moved toward the cannon")
 	Net.end_session()
+
+
+func test_workbench_crafts_near_a_bench_and_respects_skill_locks() -> void:
+	Net.prepare_solo()
+	var w := spawn("res://scenes/world.tscn") as World
+	for i in 5:
+		await tree.process_frame
+	var p := w.players.get_child(0) as Player
+	w.inventory.from_dict({"rock": 50, "metal": 20, "copper": 4, "gold": 10, "crystal": 10, "circuit": 1})
+	# Far from any bench: refused.
+	w.request_craft("wire")
+	assert_eq(w.inventory.wire, 0, "no bench, no crafting")
+	var spot := w.ground_point(Vector3(0.3, 1, 0.3))
+	p.global_position = spot + spot.normalized() * 1.5
+	w.request_build("workbench", w.ground_point(Vector3(0.3, 1, 0.35)))
+	for i in 3:
+		await tree.physics_frame
+	assert_true(w.buildings.get_child_count() >= 1, "bench built")
+	w.request_craft("wire")
+	assert_eq(w.inventory.wire, 3, "2 copper -> 3 wire")
+	assert_eq(w.inventory.copper, 2, "copper spent")
+	w.request_craft("research")
+	assert_eq(w.inventory.research, 1, "gold -> research data")
+	w.request_craft("research_bulk")
+	assert_eq(w.inventory.research, 1, "bulk research is locked without Lab Rat")
+	w.inventory.add("research", 1)
+	w.request_upgrade("lab_rat")
+	assert_true(w.upgrades.has_skill("lab_rat"), "bought Lab Rat")
+	w.request_craft("research_bulk")
+	assert_true(w.inventory.research >= 3, "bulk research now works (%d)" % w.inventory.research)
+	assert_true(w.upgrades.stat("crafted") >= 3, "craft counter (%d)" % w.upgrades.stat("crafted"))
+	Net.end_session()

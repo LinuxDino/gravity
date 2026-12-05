@@ -8,7 +8,7 @@ signal changed
 const RAW_TYPES: Array[String] = ["rock", "metal", "crystal"]
 const ORE_TYPES: Array[String] = ["copper", "gold"]
 const PART_TYPES: Array[String] = ["plate", "circuit", "thruster", "wire"]
-const TYPES: Array[String] = ["rock", "metal", "crystal", "plate", "circuit", "thruster", "energy", "copper", "gold", "wire"]
+const TYPES: Array[String] = ["rock", "metal", "crystal", "plate", "circuit", "thruster", "energy", "copper", "gold", "wire", "research"]
 ## Which resource each planet layer gives.
 const LAYER_RESOURCE: Array[String] = ["rock", "metal", "crystal", "metal", "crystal"]
 
@@ -51,6 +51,11 @@ const LAYER_RESOURCE: Array[String] = ["rock", "metal", "crystal", "metal", "cry
 @export var wire: int = 0:
 	set(v):
 		wire = v
+		changed.emit()
+## Skill-tree currency (crafted from gold at the workbench, also earned by milestones).
+@export var research: int = 0:
+	set(v):
+		research = v
 		changed.emit()
 
 

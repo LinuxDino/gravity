@@ -18,14 +18,17 @@ const RES_ICONS := {
 	"copper": preload("res://assets/icons/stone-pile_delapouite.svg"),
 	"gold": preload("res://assets/icons/crystal-bars_lorc.svg"),
 	"wire": preload("res://assets/icons/lightning-arc_lorc.svg"),
+	"research": preload("res://assets/icons/cubeforce_lorc.svg"),
 }
 const RES_COLORS := {
 	"rock": Color("#C2B6AE"), "metal": Color("#9FB8D6"), "crystal": Color("#6FF2D6"),
 	"plate": Color("#E6C38A"), "circuit": Color("#9BE564"), "thruster": Color("#FF9B6A"),
 	"energy": Color("#B79CFF"),
 	"copper": Color("#E08A4C"), "gold": Color("#FFD15C"), "wire": Color("#F2A65A"),
+	"research": Color("#C9A7FF"),
 }
 const BUILD_ICONS := {
+	"workbench": preload("res://assets/icons/hammer-nails_lorc.svg"),
 	"miner": preload("res://assets/icons/drill_lorc.svg"),
 	"magnet": preload("res://assets/icons/magnet_lorc.svg"),
 	"cannon": preload("res://assets/icons/laser-blast_lorc.svg"),
@@ -611,6 +614,8 @@ func _update_aim(local: Player) -> void:
 			prompts = [["interact", "Leave seat"]]
 		elif tool.near_ship() != null and tool.aim_state != MultiTool.Aim.ROCK:
 			center = [["interact", "Board JUNK-01"]]
+		elif Workbench.usable_near(get_tree(), local) != null and tool.aim_state != MultiTool.Aim.ROCK:
+			center = [["interact", "Craft"]]
 	_set_prompts(_prompts, prompts)
 	_set_prompts(_center_prompt, center)
 
@@ -673,6 +678,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			_set_paused_menu(not _pause.visible)
 		get_viewport().set_input_as_handled()
+
+
+var _craft: CraftPanel
+
+
+## Workbench recipes (opened by Interact near a bench).
+func open_craft(world: World) -> void:
+	if menu_open or (_craft and is_instance_valid(_craft)):
+		return
+	_craft = CraftPanel.create(world)
+	add_child(_craft)
+	_craft.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	_craft.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_craft.grow_vertical = Control.GROW_DIRECTION_BOTH
+	menu_open = true
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	UIKit.pop_in(_craft)
+	_craft.closed.connect(func() -> void:
+		_craft.queue_free()
+		_craft = null
+		menu_open = false
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	_craft.focus_first.call_deferred()
 
 
 func _set_paused_menu(open: bool) -> void:

@@ -144,6 +144,17 @@ func _on_session_started() -> void:
 			outs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["ore"] == "gold" and b["ore"] != "gold")
 			for d: Dictionary in outs.slice(0, 3):
 				print("DEV ore %s at %s r=%.1f" % [d["ore"], d["pos"], d["r"]])
+		if "--dev-craft" in OS.get_cmdline_user_args():
+			(func() -> void:
+				await get_tree().create_timer(0.3).timeout
+				inventory.from_dict({"rock": 60, "metal": 30, "crystal": 12, "copper": 9, "gold": 3, "wire": 2})
+				var lp := player_by_peer(multiplayer.get_unique_id())
+				var spot := ground_point(Vector3(0.22, 1, 0.22))
+				lp.global_position = spot + spot.normalized() * 2.0
+				request_build("workbench", ground_point(Vector3(0.22, 1, 0.3)))
+				await get_tree().create_timer(0.3).timeout
+				if "--dev-craft-open" in OS.get_cmdline_user_args():
+					hud.open_craft(self)).call()
 		if "--dev-rocks" in OS.get_cmdline_user_args():
 			(func() -> void:
 				# One rock from each planet layer, side by side in front of spawn.
@@ -453,6 +464,57 @@ func request_throw() -> void:
 		effects.play_at.rpc("throw", r.global_position)
 
 
+## Hand-craft at a workbench (host checks distance, unlock and cost).
+@rpc("any_peer", "call_local", "reliable")
+func request_craft(recipe: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var id := _sender()
+	var p := player_by_peer(id)
+	if p == null or not Balance.CRAFT.has(recipe):
+		return
+	var r: Dictionary = Balance.CRAFT[recipe]
+	if Workbench.usable_near(get_tree(), p) == null and not _bench_within(p, Balance.WORKBENCH_RANGE + 2.0):
+		return
+	if not has_skill(String(r["unlock"])) or not inventory.spend(r["in"]):
+		effects.play_at.rpc("deny", p.global_position)
+		return
+	for t: String in r["out"]:
+		inventory.add(t, int(r["out"][t]))
+	stats_add("crafted", 1)
+	effects.play_at.rpc("build", p.global_position)
+	if id == multiplayer.get_unique_id():
+		_crafted(recipe)
+	else:
+		_crafted.rpc_id(id, recipe)
+
+
+@rpc("authority", "call_local", "reliable")
+func _crafted(recipe: String) -> void:
+	var r: Dictionary = Balance.CRAFT[recipe]
+	var outs := []
+	for t: String in r["out"]:
+		outs.append("+%d %s" % [int(r["out"][t]), t])
+	hud.toast("Crafted %s" % r["name"], "good", ", ".join(outs))
+
+
+func _bench_within(p: Player, dist: float) -> bool:
+	for b: Node in buildings.get_children():
+		if b is Workbench and (b as Node3D).global_position.distance_to(p.global_position) < dist:
+			return true
+	return false
+
+
+## Team skill unlocked? ("" always counts as unlocked.)
+func has_skill(key: String) -> bool:
+	return key == "" or upgrades.has_skill(key)
+
+
+## Team-wide counters for achievements (host adds; synced through Upgrades).
+func stats_add(key: String, n: int) -> void:
+	upgrades.add_stat(key, n)
+
+
 ## Put a rock in the team inventory (the one you hold, or the one you aim at).
 @rpc("any_peer", "call_local", "reliable")
 func request_pocket(rock_name: String) -> void:
@@ -505,14 +567,15 @@ func _set_holding(peer: int, rock_name: String) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func request_upgrade(key: String) -> void:
-	if not multiplayer.is_server() or not key in Upgrades.KEYS:
+	if not multiplayer.is_server() or not Upgrades.SKILLS.has(key):
 		return
-	if upgrades.level(key) >= Upgrades.MAX_LEVEL or not inventory.spend(upgrades.cost(key)):
+	if upgrades.blocker(key) != "" or not inventory.spend(upgrades.cost(key)):
 		var p := player_by_peer(_sender())
 		if p:
 			effects.play_at.rpc("deny", p.global_position)
 		return
-	upgrades.set(key, upgrades.level(key) + 1)
+	upgrades.raise(key)
+	stats_add("skills", 1)
 	effects.play_at.rpc("build", compressor.global_position)
 
 
@@ -957,6 +1020,8 @@ func _write_new_universe_save() -> void:
 	var bonus := {}
 	for k: String in Upgrades.KEYS:
 		bonus[k] = mini(upgrades.level(k) + 1, Upgrades.MAX_LEVEL)
+	bonus["skills"] = upgrades.skills.duplicate()  # the tree carries over
+	bonus["stats"] = upgrades.stats.duplicate()
 	SaveGame.write({"universe": universe + 1, "upgrades": bonus,
 		"inventory": {"rock": 40 * universe, "metal": 20 * universe, "crystal": 10 * universe}})
 

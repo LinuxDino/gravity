@@ -115,6 +115,9 @@ func _local_input(delta: float) -> void:
 		if near_ship() != null:
 			world().request_board.rpc_id(1)
 			return
+		if Workbench.usable_near(get_tree(), player) != null:
+			world().hud.open_craft(world())
+			return
 
 	if player.held_rock_name != "":
 		player.mining = false
