@@ -117,3 +117,54 @@ func test_workbench_crafts_near_a_bench_and_respects_skill_locks() -> void:
 	assert_true(w.inventory.research >= 3, "bulk research now works (%d)" % w.inventory.research)
 	assert_true(w.upgrades.stat("crafted") >= 3, "craft counter (%d)" % w.upgrades.stat("crafted"))
 	Net.end_session()
+
+
+func test_conveyor_carries_a_rock_into_a_cannon_hopper() -> void:
+	Net.prepare_solo()
+	var w := spawn("res://scenes/world.tscn") as World
+	for i in 5:
+		await tree.process_frame
+	var p := w.players.get_child(0) as Player
+	w.inventory.from_dict({"rock": 200, "metal": 50, "wire": 10})
+	var spot := w.ground_point(Vector3(0.35, 1, 0.1))
+	p.global_position = spot + spot.normalized() * 1.5
+	w.request_build("cannon", w.ground_point(Vector3(0.35, 1, 0.22)))
+	for i in 3:
+		await tree.physics_frame
+	var cannon: SnackCannon = null
+	for b: Node in w.buildings.get_children():
+		if b is SnackCannon:
+			cannon = b
+	assert_true(cannon != null, "cannon built")
+	var end := cannon.belt_port(true)
+	var up := end.normalized()
+	var side := up.cross(Vector3.RIGHT).normalized()
+	var start := end - side * 6.0
+	start = w.ground_point(start.normalized()) + up * 0.6
+	assert_eq(w.belt_problem(start, end, p.global_position), "", "belt placement ok")
+	w.request_belt(start, end)
+	for i in 3:
+		await tree.physics_frame
+	var belt: Conveyor = null
+	for b: Node in w.buildings.get_children():
+		if b is Conveyor:
+			belt = b
+	assert_true(belt != null, "belt built")
+	assert_true(belt.length() > 5.0, "belt is long (%f)" % belt.length())
+	w.spawn_rocks(start + up * 0.8, up, 0, 1)
+	await tree.physics_frame
+	var r := w.rocks.get_child(w.rocks.get_child_count() - 1) as Rock
+	r.linear_velocity = Vector3.ZERO
+	var fired := false
+	var best := INF
+	for i in 400:
+		await tree.physics_frame
+		if not is_instance_valid(r):
+			break
+		best = minf(best, r.global_position.distance_to(cannon.intake_point()))
+		if int(r.get_meta("launched_until", 0)) > 0 and r.global_position.distance_to(start) > 4.0:
+			fired = true
+			break
+	assert_true(best < Balance.CANNON_INTAKE + 0.5, "rock reached the hopper (closest %.2f m)" % best)
+	assert_true(fired, "the cannon (or belt end) launched it")
+	Net.end_session()

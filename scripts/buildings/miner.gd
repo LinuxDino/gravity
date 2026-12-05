@@ -27,6 +27,20 @@ func host_tick(delta: float) -> void:
 		planet.dig(target, Balance.MINER_RADIUS_DIG)
 
 
+## Belts start beside the miner: rocks it spits out get sucked onto them.
+var _home: Vector3 = Vector3.INF
+
+
+func belt_port(ends: bool) -> Vector3:
+	if ends:
+		return Vector3.INF
+	if _home == Vector3.INF:
+		_home = global_position
+	var up := surface_up()
+	var side := up.cross(Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD).normalized()
+	return _home + side * 2.2 + up * 0.4
+
+
 func _build_visuals() -> void:
 	const CREAM := PropModels.CREAM
 	const ORANGE := PropModels.ORANGE

@@ -13,6 +13,11 @@ func intake_point() -> Vector3:
 	return _hopper.global_position
 
 
+## A belt ending just above the hopper drops rocks straight in.
+func belt_port(ends: bool) -> Vector3:
+	return _hopper.global_position + surface_up() * 1.0 if ends else Vector3.INF
+
+
 func host_tick(delta: float) -> void:
 	_cooldown -= delta
 	var w := world()

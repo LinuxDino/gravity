@@ -170,6 +170,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_look(Vector2(mm.relative.x, mm.relative.y * (-1.0 if Settings.invert_y else 1.0)) * mouse_sensitivity * Settings.mouse_sensitivity)
 	elif event.is_action_pressed("voice_mute"):
 		voice.muted = not voice.muted
+	elif build and build.active:
+		return  # D-pad left/right raise/lower belts while building
 	elif event.is_action_pressed("emote_wave"):
 		_start_emote(1)
 	elif event.is_action_pressed("emote_dance"):

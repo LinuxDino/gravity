@@ -29,6 +29,7 @@ const RES_COLORS := {
 }
 const BUILD_ICONS := {
 	"workbench": preload("res://assets/icons/hammer-nails_lorc.svg"),
+	"belt": preload("res://assets/icons/robot-grab_delapouite.svg"),
 	"miner": preload("res://assets/icons/drill_lorc.svg"),
 	"magnet": preload("res://assets/icons/magnet_lorc.svg"),
 	"cannon": preload("res://assets/icons/laser-blast_lorc.svg"),
@@ -330,11 +331,11 @@ func _build_build_strip() -> void:
 	for t: String in Balance.BUILD_ORDER:
 		var info: Dictionary = Balance.BUILDINGS[t]
 		var card := UIKit.panel("CardPanel")
-		card.custom_minimum_size = Vector2(168, 196)
+		card.custom_minimum_size = Vector2(150, 172)
 		var v := UIKit.vbox(6)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		card.add_child(v)
-		var ic := UIKit.icon(BUILD_ICONS[t], 64, UIKit.TEXT_1)
+		var ic := UIKit.icon(BUILD_ICONS[t], 52, UIKit.TEXT_1)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(ic)
 		var n := UIKit.label(String(info["name"]), "BodyLabel")
@@ -353,7 +354,7 @@ func _build_build_strip() -> void:
 			cl.name = "C_" + r
 			row.add_child(cl)
 			costs.add_child(row)
-		card.pivot_offset = Vector2(84, 98)
+		card.pivot_offset = Vector2(75, 86)
 		_build_strip.add_child(card)
 		_build_cards.append(card)
 	_build_wrap.visible = false
@@ -599,6 +600,8 @@ func _update_aim(local: Player) -> void:
 	elif local.build and local.build.active:
 		_crosshair.state = MultiTool.Aim.NONE
 		prompts = [["tool_primary", "Build"], ["build_next", "Next"], ["tool_secondary", "Cancel"]]
+		if local.build.selected_type() == "belt":
+			prompts = [["tool_primary", "Place point"], ["build_raise", "Up"], ["build_lower", "Down"], ["tool_secondary", "Cancel"]]
 	else:
 		_crosshair.state = tool.aim_state
 		match tool.aim_state:
@@ -647,6 +650,14 @@ func _update_build_strip(world: World, local: Player) -> void:
 	_prompts.visible = not on or true
 	if not on:
 		return
+	# Show a window of 7 cards around the selection; keep the strip low so the ghost stays visible.
+	var n_cards := _build_cards.size()
+	var first := clampi(local.build.index - 3, 0, maxi(0, n_cards - 7))
+	for i in n_cards:
+		_build_cards[i].visible = i >= first and i < first + 7
+	_build_wrap.reset_size()
+	var vp := _root.size
+	_build_wrap.position = Vector2((vp.x - _build_wrap.size.x) * 0.5, vp.y - _build_wrap.size.y - SAFE.y - 110)
 	for i in _build_cards.size():
 		var t: String = Balance.BUILD_ORDER[i]
 		var card := _build_cards[i]
@@ -662,7 +673,8 @@ func _update_build_strip(world: World, local: Player) -> void:
 				cl.add_theme_color_override("font_color", UIKit.TEXT_1 if world.inventory.amount(r) >= int(cost[r]) else UIKit.BAD)
 		if sel:
 			var p := local.build.problem
-			_build_desc.text = String(Balance.BUILDINGS[t]["desc"]) + ("" if p == "" else "   ·   " + p)
+			var h := local.build.hint
+			_build_desc.text = (h if h != "" else String(Balance.BUILDINGS[t]["desc"])) + ("" if p == "" else "   ·   " + p)
 			_build_desc.add_theme_color_override("font_color", UIKit.TEXT_1 if p == "" else UIKit.WARN)
 
 

@@ -155,6 +155,34 @@ func _on_session_started() -> void:
 				await get_tree().create_timer(0.3).timeout
 				if "--dev-craft-open" in OS.get_cmdline_user_args():
 					hud.open_craft(self)).call()
+		if "--dev-belts" in OS.get_cmdline_user_args():
+			(func() -> void:
+				# A cannon fed by a little two-segment ramp belt, rocks riding it.
+				await get_tree().create_timer(0.3).timeout
+				inventory.from_dict({"rock": 300, "metal": 60, "wire": 20})
+				var lp := player_by_peer(multiplayer.get_unique_id())
+				var spot := ground_point(Vector3(0.35, 1, 0.1))
+				lp.global_position = spot + spot.normalized() * 1.5
+				request_build("cannon", ground_point(Vector3(0.35, 1, 0.22)))
+				await get_tree().create_timer(0.2).timeout
+				var cannon: SnackCannon = null
+				for b: Node in buildings.get_children():
+					if b is SnackCannon:
+						cannon = b
+				var end := cannon.belt_port(true)
+				var up := end.normalized()
+				var side := up.cross(Vector3.RIGHT).normalized()
+				var mid := ground_point((end - side * 5.0).normalized()) + up * 2.0
+				var start := ground_point((end - side * 11.0).normalized()) + up * 0.6
+				request_belt(start, mid)
+				request_belt(mid, end)
+				print("DEV belts start %s mid %s end %s" % [start, mid, end])
+				for i in 6:
+					await get_tree().create_timer(0.5).timeout
+					spawn_rocks(start + up * 0.8, up, i % 3, 1)
+				if "--dev-belt-ghost" in OS.get_cmdline_user_args():
+					lp.build.set_active(true)
+					lp.build.index = Balance.BUILD_ORDER.find("belt")).call()
 		if "--dev-rocks" in OS.get_cmdline_user_args():
 			(func() -> void:
 				# One rock from each planet layer, side by side in front of spawn.
@@ -264,7 +292,10 @@ func save_data() -> Dictionary:
 	var bs: Array = []
 	for n: Node in buildings.get_children():
 		var b := n as Building
-		bs.append({"type": b.type, "pos": SaveGame.vec_to_array(b.global_position)})
+		var entry := {"type": b.type, "pos": SaveGame.vec_to_array(b.global_position)}
+		if b is Conveyor:
+			entry["end"] = SaveGame.vec_to_array((b as Conveyor).end_point)
+		bs.append(entry)
 	return {
 		"planet": planet.snapshot(),
 		"compressor": {"mass_fed": compressor.mass_fed, "target_mass": compressor.target_mass, "state": compressor.state},
@@ -326,8 +357,11 @@ func load_game(d: Dictionary) -> void:
 		var pos_arr: Array = b.get("pos", [])
 		if pos_arr.size() == 3:
 			_next_building_id += 1
-			building_spawner.spawn({"id": _next_building_id, "type": String(b.get("type")),
-				"pos": SaveGame.array_to_vec(pos_arr)})
+			var spawn := {"id": _next_building_id, "type": String(b.get("type")),
+				"pos": SaveGame.array_to_vec(pos_arr)}
+			if b.has("end"):
+				spawn["end"] = SaveGame.array_to_vec(b["end"])
+			building_spawner.spawn(spawn)
 	if universe > 1 and (d.get("planet", {}) as Dictionary).is_empty():
 		hud.show_message("UNIVERSE #%d\nSame job, new planet. Snack Corp kept your upgrades." % universe, 6.0)
 	else:
@@ -712,13 +746,15 @@ func on_ship_complete(pad: LaunchPad) -> void:
 
 ## Why a building can't go at this ground point ("" = it can).
 func build_problem(type: String, point: Vector3, from: Vector3) -> String:
-	if not Balance.BUILDINGS.has(type):
+	if not Balance.BUILDINGS.has(type) or type == "belt":
 		return "Unknown building"
 	if planet.is_foundation_point(point):
 		return "Snack Corp foundation (no building)"
 	if from.distance_to(point) > Balance.BUILD_RANGE + 4.0:
 		return "Too far"
 	for b: Node in buildings.get_children():
+		if b is Conveyor:
+			continue
 		if (b as Node3D).global_position.distance_to(point) < Balance.BUILD_MIN_SPACING:
 			return "Too close to another machine"
 	if type == "launchpad" and launch_pad() != null:
@@ -754,7 +790,43 @@ func _spawn_building(data: Variant) -> Node:
 	b.name = "B%d" % int(d["id"])
 	b.building_id = int(d["id"])
 	b.position = d["pos"]
+	if b is Conveyor and d.has("end"):
+		(b as Conveyor).end_point = d["end"]
 	return b
+
+
+## Why a belt from a to b can't be placed ("" = fine).
+func belt_problem(a: Vector3, b: Vector3, from: Vector3) -> String:
+	var len := a.distance_to(b)
+	if len < Balance.BELT_MIN_LEN:
+		return "Too short"
+	if len > Balance.BELT_MAX_LEN:
+		return "Too long (max %d m)" % int(Balance.BELT_MAX_LEN)
+	if from.distance_to(a) > Balance.BUILD_RANGE + 6.0 and from.distance_to(b) > Balance.BUILD_RANGE + 6.0:
+		return "Too far"
+	var up := (a - planet.global_position).normalized()
+	if absf((b - a).normalized().dot(up)) > 0.75:
+		return "Too steep"
+	if not inventory.can_afford(Balance.BUILDINGS["belt"]["cost"]):
+		return "Not enough resources"
+	return ""
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_belt(a: Vector3, b: Vector3) -> void:
+	if not multiplayer.is_server():
+		return
+	var p := player_by_peer(_sender())
+	if p == null:
+		return
+	if belt_problem(a, b, p.global_position) != "":
+		effects.play_at.rpc("deny", p.global_position)
+		return
+	inventory.spend(Balance.BUILDINGS["belt"]["cost"])
+	stats_add("belts", 1)
+	_next_building_id += 1
+	building_spawner.spawn({"id": _next_building_id, "type": "belt", "pos": a, "end": b})
+	effects.play_at.rpc("build", (a + b) * 0.5)
 
 
 ## Ground under the surface point in this direction (or the nominal surface).
@@ -767,7 +839,7 @@ func ground_point(dir: Vector3) -> Vector3:
 func _settle_buildings() -> void:
 	for n: Node in buildings.get_children():
 		var b := n as Building
-		if b == null or b.is_queued_for_deletion():
+		if b == null or b.is_queued_for_deletion() or b is Conveyor:
 			continue
 		var dir := (b.global_position - planet.global_position).normalized()
 		var hit := planet.ground_hit(dir)

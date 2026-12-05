@@ -70,6 +70,8 @@ const ROCK_PULL := 30.0
 const BUILDINGS := {
 	"workbench": {"name": "Workbench", "cost": {"rock": 10, "metal": 3},
 		"desc": "Craft by hand: wire, plates, circuits and Research Data."},
+	"belt": {"name": "Conveyor", "cost": {"rock": 4, "wire": 1},
+		"desc": "Click a start, then an end. Ends snap to belts and machines. R/F (D-pad) raise and lower."},
 	"miner": {"name": "Auto-Miner", "cost": {"rock": 12, "metal": 4},
 		"desc": "Drills a shaft straight down and spits out rocks."},
 	"magnet": {"name": "Rock Magnet", "cost": {"rock": 8, "metal": 2},
@@ -91,7 +93,7 @@ const BUILDINGS := {
 }
 ## Ghost/placement keeps at least this far (m) from the builder.
 const BUILD_MIN_DISTANCE := 5.0
-const BUILD_ORDER: Array[String] = ["miner", "magnet", "cannon", "workbench", "fabricator", "launchpad", "collector", "uplink", "dronebay", "beacon"]
+const BUILD_ORDER: Array[String] = ["miner", "magnet", "cannon", "workbench", "belt", "fabricator", "launchpad", "collector", "uplink", "dronebay", "beacon"]
 
 # --- Galaxy (Act 5-6) ----------------------------------------------------------
 const DRONES_PER_BAY := 3
@@ -163,6 +165,14 @@ const CRAFT := {
 	"research_bulk": {"name": "Research Data x3", "in": {"gold": 5, "crystal": 4, "circuit": 1}, "out": {"research": 3}, "unlock": "lab_rat",
 		"desc": "Bulk science. Needs the Lab Rat skill."},
 }
+## Conveyors
+const BELT_SPEED := 3.5        ## m/s
+const BELT_MAX_LEN := 12.0
+const BELT_MIN_LEN := 1.5
+const BELT_SNAP := 1.8         ## ends snap to belts/ports this close
+const BELT_INTAKE := 2.2       ## loose rocks this close to a belt start get pulled on
+const BELT_HEIGHT_STEP := 0.5
+const BELT_MAX_HEIGHT := 5.0
 ## How close you must stand to use a workbench.
 const WORKBENCH_RANGE := 4.5
 const SHIP_GRAB_RANGE := 45.0

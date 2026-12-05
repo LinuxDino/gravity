@@ -6,6 +6,7 @@ extends Node3D
 
 const SCRIPTS := {
 	"workbench": "res://scripts/buildings/workbench.gd",
+	"belt": "res://scripts/buildings/conveyor.gd",
 	"miner": "res://scripts/buildings/miner.gd",
 	"magnet": "res://scripts/buildings/magnet.gd",
 	"cannon": "res://scripts/buildings/cannon.gd",
@@ -122,6 +123,12 @@ func _mat(key: String, color: Color, emission: float = 0.0, metallic: float = 0.
 		m.emission_energy_multiplier = emission
 	_mats[key] = m
 	return m
+
+
+## Where a conveyor can attach: ends=true -> a belt END that feeds this machine,
+## ends=false -> a belt START that collects from it. Vector3.INF = no port.
+func belt_port(_ends: bool) -> Vector3:
+	return Vector3.INF
 
 
 ## Vertex-painted material for lofted parts (ghost while previewing).

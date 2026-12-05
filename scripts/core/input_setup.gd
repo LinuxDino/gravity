@@ -27,6 +27,9 @@ static func default_bindings() -> Dictionary:
 		"build_next": [_button(JOY_BUTTON_RIGHT_SHOULDER), _key(KEY_BRACKETRIGHT), _wheel(MOUSE_BUTTON_WHEEL_DOWN)],
 		"build_prev": [_button(JOY_BUTTON_LEFT_SHOULDER), _key(KEY_BRACKETLEFT), _wheel(MOUSE_BUTTON_WHEEL_UP)],
 		"interact": [_button(JOY_BUTTON_Y), _key(KEY_E)],
+		# Build mode only (D-pad left/right are emotes otherwise).
+		"build_raise": [_button(JOY_BUTTON_DPAD_RIGHT), _key(KEY_R)],
+		"build_lower": [_button(JOY_BUTTON_DPAD_LEFT), _key(KEY_F)],
 		"pause": [_button(JOY_BUTTON_START), _key(KEY_ESCAPE)],
 		"emote_wave": [_button(JOY_BUTTON_DPAD_LEFT), _key(KEY_G)],
 		"emote_dance": [_button(JOY_BUTTON_DPAD_RIGHT), _key(KEY_H)],

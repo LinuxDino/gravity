@@ -6,7 +6,7 @@ signal closed
 
 const REBINDABLE: Array[String] = [
 	"move_forward", "move_back", "move_left", "move_right", "jump", "descend", "sprint",
-	"tool_primary", "tool_secondary", "interact", "build_menu", "voice_mute", "emote_wave", "emote_dance", "pause",
+	"tool_primary", "tool_secondary", "interact", "build_menu", "build_raise", "build_lower", "voice_mute", "emote_wave", "emote_dance", "pause",
 ]
 
 var _waiting_action: String = ""
