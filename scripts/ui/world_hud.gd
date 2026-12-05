@@ -7,6 +7,12 @@ const ICON_HOLE := preload("res://assets/icons/vortex_lorc.svg")
 const ICON_ROCK := preload("res://assets/icons/rock_lorc.svg")
 const ICON_JET := preload("res://assets/icons/jetpack_lorc.svg")
 const ICON_HELMET := preload("res://assets/icons/astronaut-helmet_delapouite.svg")
+const RES_ICONS := {
+	"rock": preload("res://assets/icons/rock_lorc.svg"),
+	"metal": preload("res://assets/icons/metal-bar_lorc.svg"),
+	"crystal": preload("res://assets/icons/crystal-growth_lorc.svg"),
+}
+const RES_COLORS := {"rock": Color(0.85, 0.78, 0.8), "metal": Color(1.0, 0.6, 0.35), "crystal": Color(0.4, 0.95, 1.0)}
 const MSG_SOUND := preload("res://audio/ui/confirmation_002.ogg")
 
 static var menu_open: bool = false
@@ -26,6 +32,7 @@ var _jet_box: Control
 var _pause: PanelContainer
 var _invite_btn: Button
 var _net_label: Label
+var _res_labels: Dictionary = {}
 
 
 func _ready() -> void:
@@ -58,6 +65,7 @@ func _ready() -> void:
 	_message.offset_right = 700
 	_message.modulate.a = 0.0
 
+	_build_resources(root)
 	_build_objective(root)
 	_build_crew(root)
 	_build_jetpack(root)
@@ -89,6 +97,32 @@ func _build_objective(root: Control) -> void:
 	v.add_child(_obj_text)
 	_obj_bar = _bar(v)
 	_obj_bar2 = _bar(v)
+
+
+func _build_resources(root: Control) -> void:
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.04, 0.08, 0.7)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	panel.add_theme_stylebox_override("panel", sb)
+	root.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 14)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	panel.add_child(h)
+	for t: String in Inventory.TYPES:
+		h.add_child(_icon(RES_ICONS[t], 26, RES_COLORS[t]))
+		var l := Label.new()
+		l.theme_type_variation = "HudLabel"
+		l.custom_minimum_size = Vector2(44, 0)
+		l.text = "0"
+		h.add_child(l)
+		_res_labels[t] = l
 
 
 func _build_crew(root: Control) -> void:
@@ -157,6 +191,8 @@ func _process(_delta: float) -> void:
 		return
 	var local := get_tree().get_first_node_in_group("local_player") as Player
 	_update_objective(world)
+	for t: String in _res_labels:
+		(_res_labels[t] as Label).text = str(world.inventory.amount(t))
 	_update_crew(world, local)
 	_net_label.text = Net.describe() + "   ·   Start / Esc: menu"
 	if local:
@@ -235,9 +271,9 @@ func _update_aim(local: Player) -> void:
 	_crosshair.state = state
 	match state:
 		MultiTool.Aim.HOLDING:
-			_hint.text = "RT / LMB  Throw      Release LT / RMB  Drop"
+			_hint.text = "RT / LMB  Throw      Y / E  Pocket      Release LT / RMB  Drop"
 		MultiTool.Aim.ROCK:
-			_hint.text = "Hold LT / RMB  Grab rock"
+			_hint.text = "Hold LT / RMB  Grab rock      Y / E  Pocket it"
 		MultiTool.Aim.TILE:
 			_hint.text = "Hold RT / LMB  Mine"
 		MultiTool.Aim.FOUNDATION:

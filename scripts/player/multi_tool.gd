@@ -81,6 +81,16 @@ func _local_input(delta: float) -> void:
 	var secondary := Input.is_action_pressed("tool_secondary")
 	aim_state = _classify(hit, from, dir)
 
+	if Input.is_action_just_pressed("interact"):
+		var target := player.held_rock_name
+		if target == "":
+			var r := _rock_in_aim(hit, from, dir)
+			if r:
+				target = String(r.name)
+		if target != "":
+			world().request_pocket.rpc_id(1, target)
+			return
+
 	if player.held_rock_name != "":
 		player.mining = false
 		if Input.is_action_just_pressed("tool_primary"):

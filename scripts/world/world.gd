@@ -16,6 +16,7 @@ const ROCK_SCENE: PackedScene = preload("res://scenes/rock.tscn")
 @onready var hole: BlackHole = $BlackHole
 @onready var hud: WorldHud = $HUD
 @onready var effects: Effects = $Effects
+@onready var inventory: Inventory = $Inventory
 
 var _slots: Dictionary = {} # peer id -> slot
 var _held: Dictionary = {}  # peer id -> Rock
@@ -175,6 +176,26 @@ func request_throw() -> void:
 	if r and p:
 		r.linear_velocity = p.aim_direction() * Balance.THROW_SPEED + p.velocity
 		effects.play_at.rpc("throw", r.global_position)
+
+
+## Put a rock in the team inventory (the one you hold, or the one you aim at).
+@rpc("any_peer", "call_local", "reliable")
+func request_pocket(rock_name: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var id := _sender()
+	var p := player_by_peer(id)
+	var r := rocks.get_node_or_null(rock_name) as Rock
+	if p == null or r == null:
+		return
+	if p.global_position.distance_to(r.global_position) > Balance.GRAB_RANGE + 3.0:
+		return
+	if r.holder != 0 and r.holder != id:
+		return
+	var type := Inventory.resource_for_layer(r.layer)
+	inventory.add(type, Inventory.units_for(r.rock_mass))
+	effects.play_at.rpc("pocket", r.global_position)
+	_free_rock(r)
 
 
 func _release(id: int) -> void:

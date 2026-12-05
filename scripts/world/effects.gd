@@ -13,6 +13,10 @@ const SOUNDS := {
 	"boom": preload("res://audio/sfx/kenney/lowFrequency_explosion_000.ogg"),
 	"pop": preload("res://audio/sfx/pop.wav"),
 	"grab": preload("res://audio/sfx/kenney/forceField_000.ogg"),
+	"pocket": preload("res://audio/ui/select_002.ogg"),
+	"build": preload("res://audio/sfx/kenney/impactMetal_002.ogg"),
+	"launch": preload("res://audio/sfx/kenney/laserSmall_002.ogg"),
+	"deny": preload("res://audio/ui/error_002.ogg"),
 }
 ## Camera shake strength (at the source) per sound.
 const SHAKE := {"collapse": 1.0, "boom": 0.8, "pop": 0.6, "break": 0.12, "rumble": 0.3}

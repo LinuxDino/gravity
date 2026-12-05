@@ -77,3 +77,17 @@ func test_hole_eats_rocks_and_evaporates_then_pops() -> void:
 
 func test_evaporation_is_faster_for_small_holes() -> void:
 	assert_true(absf(Balance.evaporation_rate(0.3)) > absf(Balance.evaporation_rate(1.0)) * 5.0)
+
+
+func test_pocketing_rocks_fills_team_inventory() -> void:
+	var w: World = await _world()
+	var p := w.players.get_child(0) as Player
+	w._on_tile_broken(0, 1, p.global_position + Vector3(0, 3, 0), Vector3.UP)
+	await _frames(2)
+	var r := w.rocks.get_child(0) as Rock
+	w.request_pocket(String(r.name))
+	await _frames(2)
+	assert_true(w.inventory.metal > 0, "mantle rock gives metal (%d)" % w.inventory.metal)
+	assert_true(w.inventory.spend({"metal": 1}), "can spend")
+	assert_true(not w.inventory.spend({"crystal": 99}), "can't overspend")
+	Net.end_session()

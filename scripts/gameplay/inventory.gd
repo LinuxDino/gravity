@@ -1,0 +1,63 @@
+class_name Inventory
+extends Node
+## Shared team inventory (co-op friendly: everyone builds from one pile).
+## Host changes it; a MultiplayerSynchronizer copies it to clients.
+
+signal changed
+
+const TYPES: Array[String] = ["rock", "metal", "crystal"]
+## Which resource each planet layer gives.
+const LAYER_RESOURCE: Array[String] = ["rock", "metal", "crystal"]
+
+@export var rock: int = 0:
+	set(v):
+		rock = v
+		changed.emit()
+@export var metal: int = 0:
+	set(v):
+		metal = v
+		changed.emit()
+@export var crystal: int = 0:
+	set(v):
+		crystal = v
+		changed.emit()
+
+
+func amount(type: String) -> int:
+	return int(get(type))
+
+
+func add(type: String, n: int) -> void:
+	set(type, amount(type) + n)
+
+
+func can_afford(cost: Dictionary) -> bool:
+	for t: String in cost:
+		if amount(t) < int(cost[t]):
+			return false
+	return true
+
+
+func spend(cost: Dictionary) -> bool:
+	if not can_afford(cost):
+		return false
+	for t: String in cost:
+		add(t, -int(cost[t]))
+	return true
+
+
+func to_dict() -> Dictionary:
+	return {"rock": rock, "metal": metal, "crystal": crystal}
+
+
+func from_dict(d: Dictionary) -> void:
+	for t in TYPES:
+		set(t, int(d.get(t, 0)))
+
+
+static func resource_for_layer(layer: int) -> String:
+	return LAYER_RESOURCE[clampi(layer, 0, LAYER_RESOURCE.size() - 1)]
+
+
+static func units_for(rock_mass: float) -> int:
+	return maxi(1, ceili(rock_mass))

@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/black_hole.tscn" id="5_hole"]
 [ext_resource type="Script" path="res://scripts/ui/world_hud.gd" id="6_hud"]
 [ext_resource type="Script" path="res://scripts/world/effects.gd" id="7_fx"]
+[ext_resource type="Script" path="res://scripts/gameplay/inventory.gd" id="8_inv"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_pod"]
 albedo_color = Color(0.92, 0.9, 0.85, 1)
@@ -58,6 +59,17 @@ properties/1/path = NodePath(".:target_mass")
 properties/1/spawn = true
 properties/1/replication_mode = 2
 properties/2/path = NodePath(".:state")
+properties/2/spawn = true
+properties/2/replication_mode = 2
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_inv"]
+properties/0/path = NodePath(".:rock")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath(".:metal")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+properties/2/path = NodePath(".:crystal")
 properties/2/spawn = true
 properties/2/replication_mode = 2
 
@@ -129,6 +141,12 @@ spawn_path = NodePath("../Players")
 [node name="RockSpawner" type="MultiplayerSpawner" parent="."]
 spawn_path = NodePath("../Rocks")
 spawn_limit = 400
+
+[node name="Inventory" type="Node" parent="."]
+script = ExtResource("8_inv")
+
+[node name="InventorySync" type="MultiplayerSynchronizer" parent="Inventory"]
+replication_config = SubResource("SceneReplicationConfig_inv")
 
 [node name="Effects" type="Node3D" parent="."]
 script = ExtResource("7_fx")
