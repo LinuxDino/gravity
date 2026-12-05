@@ -207,9 +207,11 @@ func _dev_ship(board: bool = false) -> void:
 func _dev_machines() -> void:
 	inventory.from_dict({"rock": 200, "metal": 120, "crystal": 40})
 	var p := player_by_peer(multiplayer.get_unique_id())
-	inventory.from_dict({"rock": 400, "metal": 200, "crystal": 60})
+	inventory.from_dict({"rock": 400, "metal": 200, "crystal": 120, "plate": 60, "circuit": 60, "thruster": 20})
 	var spots := [Vector3(0.12, 1, -0.32), Vector3(0.28, 1, -0.3), Vector3(0.2, 1, -0.45), Vector3(-0.05, 1, -0.5), Vector3(0.45, 1, -0.6)]
 	var types := ["magnet", "cannon", "miner", "fabricator", "launchpad"]
+	if "--dev-machines-late" in OS.get_cmdline_user_args():
+		types = ["collector", "uplink", "dronebay", "beacon"]
 	for i in types.size():
 		var target := ground_point(spots[i])
 		if p:

@@ -34,13 +34,35 @@ func _launch_fx(target: Vector3) -> void:
 
 
 func _build_visuals() -> void:
-	_mesh(self, cyl(1.6, 1.9, 0.5), _mat("base", Color("#2E2B38")), Vector3(0, 0.25, 0))
-	_mesh(self, box(Vector3(1.4, 1.6, 1.4)), _mat("body", Color("#EDE6D6")), Vector3(0, 1.3, 0))
+	const CREAM := PropModels.CREAM
+	const ORANGE := PropModels.ORANGE
+	const GRAPHITE := PropModels.GRAPHITE
+	const CYAN := PropModels.CYAN
+	var dark := _mat("graphite", GRAPHITE, 0.0, 0.6)
+	_upright(self, _vloft("up_base", [[0.0, 1.900000], [0.22, 1.957000], [0.42, 1.672000], [0.55, 1.140000]],
+		func(z: float, _x: float, _y: float) -> Color: return ORANGE if z > 0.18 and z < 0.3 else GRAPHITE), Vector3.ZERO)
+	# Tapered tower with a hazard band and vents.
+	_upright(self, _vloft("up_tower", [[0.5, 1.05], [0.9, 1.0], [1.9, 0.72], [2.1, 0.62], [2.3, 0.4]],
+		func(z: float, _x: float, _y: float) -> Color:
+			if z > 1.45 and z < 1.65:
+				return ORANGE
+			return GRAPHITE if z > 2.05 else CREAM), Vector3.ZERO)
+	for i in 4:
+		var a := i * TAU / 4.0
+		var v := _mesh(self, box(Vector3(0.5, 0.08, 0.06)), dark, Vector3(cos(a) * 0.98, 1.05, sin(a) * 0.98))
+		v.rotation.y = -a + PI / 2
+	_mesh(self, torus(2.0, 2.12), _mat("ring", CYAN, 2.5), Vector3(0, 0.58, 0))
 	_dish = Node3D.new()
 	_dish.position = Vector3(0, 2.6, 0)
 	add_child(_dish)
-	_mesh(_dish, cyl(1.6, 0.3, 0.5), _mat("dish", Color("#FF7A1A"), 1.0, 0.7), Vector3.ZERO, Vector3(-PI / 2.5, 0, 0))
-	_mesh(self, torus(1.9, 2.1), _mat("ring", Color("#EDE6D6"), 2.5), Vector3(0, 0.55, 0))
+	var tilt := Node3D.new()
+	tilt.rotation.x = -PI / 3.2
+	_dish.add_child(tilt)
+	# Big orange dish on a yoke, cream feed horn with a glowing tip.
+	_mesh(tilt, _dish_mesh("up_dish", 1.75, 0.6, ORANGE), _painted_2s(), Vector3(0, 0, -0.1), Vector3(-PI / 2, 0, 0))
+	_mesh(tilt, torus(1.65, 1.8), dark, Vector3(0, 0.5, 0))
+	_mesh(tilt, cyl(0.06, 0.1, 1.3), _mat("cream", CREAM), Vector3(0, 0.75, 0))
+	_mesh(tilt, sphere(0.16), _mat("emit", Color(0.4, 0.7, 1.0), 4.0), Vector3(0, 1.45, 0))
 	if not preview:
 		_shot = MeshInstance3D.new()
 		_shot.mesh = box(Vector3(1.4, 0.15, 1.8))

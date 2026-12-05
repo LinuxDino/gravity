@@ -18,4 +18,4 @@ Not in scope yet. Add ideas here instead of building them.
 - Pulsar delivery: a spinning beam you must dodge
 
 ## Look pass follow-ups
-- Collector, drone bay, uplink and beacon still use primitive shapes: give them the lofted Snack Corp treatment (like miner/magnet/cannon/fabricator/launch pad).
+- (done) All machines now use the lofted Snack Corp look.

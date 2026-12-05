@@ -132,6 +132,26 @@ func _painted() -> Material:
 	return _mats["_painted"]
 
 
+## Same, but drawn from both sides (open shells like dishes).
+func _painted_2s() -> Material:
+	if preview:
+		return _ghost_mat
+	if not _mats.has("_painted2"):
+		var m := (ShipModel.default_materials()["painted"] as StandardMaterial3D).duplicate() as StandardMaterial3D
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_mats["_painted2"] = m
+	return _mats["_painted2"]
+
+
+## Open parabolic dish along +Z (rim at z=depth), as a two-sided shell.
+func _dish_mesh(key: String, radius: float, depth: float, color: Color) -> Mesh:
+	var rings: Array = []
+	for i in 7:
+		var t := float(i) / 6.0
+		rings.append([depth * t * t, lerpf(0.12, radius, t)])
+	return _vloft(key, rings, func(_z: float, _x: float, _y: float) -> Color: return color)
+
+
 static var _loft_cache: Dictionary = {}
 
 ## Round loft along +Y (rings [y, radius]), painted by height; cached per key.

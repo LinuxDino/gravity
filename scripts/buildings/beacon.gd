@@ -49,10 +49,33 @@ func _add_sync() -> void:
 
 
 func _build_visuals() -> void:
-	_mesh(self, cyl(1.4, 1.7, 0.5), _mat("base", Color("#2E2B38")), Vector3(0, 0.25, 0))
-	_mesh(self, cyl(0.25, 0.5, 7.0), _mat("mast", Color("#FF7A1A")), Vector3(0, 4.0, 0))
-	_ring = _mesh(self, torus(1.2, 1.4), _mat("ring", Color("#4CD3FF"), 3.0), Vector3(0, 6.0, 0))
-	_lamp = _mesh(self, sphere(0.5), _mat("lamp", Color(1.0, 0.3, 0.6), 4.0), Vector3(0, 7.8, 0))
+	const CREAM := PropModels.CREAM
+	const ORANGE := PropModels.ORANGE
+	const GRAPHITE := PropModels.GRAPHITE
+	const CYAN := PropModels.CYAN
+	var dark := _mat("graphite", GRAPHITE, 0.0, 0.6)
+	_upright(self, _vloft("bea_base", [[0.0, 1.700000], [0.22, 1.751000], [0.42, 1.496000], [0.55, 1.020000]],
+		func(z: float, _x: float, _y: float) -> Color: return ORANGE if z > 0.18 and z < 0.3 else GRAPHITE), Vector3.ZERO)
+	# Striped tapered mast (orange / cream bands) with a dark cap.
+	_upright(self, _vloft("bea_mast", [[0.5, 0.55], [1.0, 0.42], [6.9, 0.22], [7.2, 0.3], [7.35, 0.2]],
+		func(z: float, _x: float, _y: float) -> Color:
+			if z > 6.85:
+				return GRAPHITE
+			return ORANGE if fmod(z, 1.1) < 0.55 else CREAM), Vector3.ZERO)
+	# Guy wires.
+	for i in 3:
+		var a := i * TAU / 3.0
+		var foot := Vector3(cos(a) * 1.55, 0.5, sin(a) * 1.55)
+		var top := Vector3(0, 4.5, 0)
+		var w := _mesh(self, cyl(0.025, 0.025, foot.distance_to(top)), dark, (foot + top) * 0.5)
+		var yax := (top - foot).normalized()
+		var xax := yax.cross(Vector3(cos(a), 0, sin(a))).normalized()
+		w.basis = Basis(xax, yax, xax.cross(yax))
+	_ring = _mesh(self, torus(1.15, 1.3), _mat("ring", CYAN, 3.0), Vector3(0, 6.0, 0))
+	_lamp = _mesh(self, sphere(0.42), _mat("lamp", Color(1.0, 0.3, 0.6), 4.0), Vector3(0, 7.75, 0))
+	for i in 4:
+		var a := i * TAU / 4.0
+		_mesh(self, cyl(0.03, 0.03, 0.9), dark, Vector3(cos(a) * 0.45, 7.75, sin(a) * 0.45))
 	if not preview:
 		_label = Label3D.new()
 		_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED

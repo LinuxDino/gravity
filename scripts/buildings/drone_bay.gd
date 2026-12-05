@@ -97,22 +97,47 @@ func _add_sync() -> void:
 
 
 func _build_visuals() -> void:
-	_mesh(self, cyl(2.2, 2.5, 0.5), _mat("base", Color("#2E2B38")), Vector3(0, 0.25, 0))
-	_mesh(self, cyl(1.6, 2.0, 1.4), _mat("hangar", Color("#EDE6D6")), Vector3(0, 1.2, 0))
-	_mesh(self, sphere(1.6), _mat("dome", Color("#4CD3FF"), 0.6, 0.6), Vector3(0, 1.9, 0), Vector3.ZERO, Vector3(1, 0.5, 1))
+	const CREAM := PropModels.CREAM
+	const ORANGE := PropModels.ORANGE
+	const GRAPHITE := PropModels.GRAPHITE
+	const CYAN := PropModels.CYAN
+	var dark := _mat("graphite", GRAPHITE, 0.0, 0.6)
+	_upright(self, _vloft("bay_base", [[0.0, 2.600000], [0.22, 2.678000], [0.42, 2.288000], [0.55, 1.560000]],
+		func(z: float, _x: float, _y: float) -> Color: return ORANGE if z > 0.18 and z < 0.3 else GRAPHITE), Vector3.ZERO)
+	# Hangar ring with door slots, under a glass dome.
+	_upright(self, _vloft("bay_hangar", [[0.5, 2.1], [0.7, 2.15], [1.6, 2.0], [1.75, 1.85]],
+		func(z: float, _x: float, _y: float) -> Color: return ORANGE if z > 1.45 else CREAM), Vector3.ZERO)
+	for i in 3:
+		var a := i * TAU / 3.0 + PI / 6.0
+		var door := _mesh(self, box(Vector3(0.95, 0.75, 0.12)), dark, Vector3(cos(a) * 2.08, 1.0, sin(a) * 2.08))
+		door.rotation.y = -a + PI / 2
+		_mesh(door, box(Vector3(0.95, 0.07, 0.14)), _mat("orange", ORANGE), Vector3(0, 0.42, 0))
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color(0.3, 0.83, 1.0, 0.25)
+	glass.roughness = 0.05
+	glass.metallic = 0.4
+	glass.rim_enabled = true
+	glass.rim = 0.8
+	_mesh(self, sphere(1.75), _ghost_mat if preview else glass, Vector3(0, 1.75, 0), Vector3.ZERO, Vector3(1, 0.62, 1))
+	_mesh(self, cyl(0.7, 0.8, 0.12), dark, Vector3(0, 1.82, 0))
 	for i in 3:
 		var a := i * TAU / 3.0
-		_mesh(self, sphere(0.2), _mat("lamp", Color(0.3, 1.0, 0.5), 3.0), Vector3(cos(a) * 2.2, 0.6, sin(a) * 2.2))
+		_mesh(self, sphere(0.14), _mat("lamp", Color(0.3, 1.0, 0.5), 3.0), Vector3(cos(a) * 2.55, 0.5, sin(a) * 2.55))
 	if not preview:
 		for i in Balance.DRONES_PER_BAY:
 			var d := Node3D.new()
 			d.top_level = true
 			add_child(d)
-			_mesh(d, box(Vector3(1.0, 0.35, 1.0)), _mat("drone", Color("#EDE6D6")), Vector3.ZERO)
-			_mesh(d, sphere(0.22), _mat("eye", Color(0.3, 1.0, 0.5), 3.0), Vector3(0, 0, -0.5))
+			# Pill body (cream, orange belly), a big green eye, four rotor arms.
+			_mesh(d, _vloft("drone_body", [[-0.55, 0.15], [-0.4, 0.38], [0.3, 0.4], [0.55, 0.18]],
+				func(_z: float, _x: float, y: float) -> Color: return ORANGE if y < -0.18 else CREAM), _painted(), Vector3.ZERO)
+			_mesh(d, sphere(0.2), _mat("eye", Color(0.3, 1.0, 0.5), 3.0), Vector3(0, 0.05, -0.5))
 			for k in 4:
-				var off := Vector3(0.6 if k % 2 == 0 else -0.6, 0.2, 0.6 if k < 2 else -0.6)
-				_mesh(d, cyl(0.35, 0.35, 0.04, 10), _mat("rotor", Color("#2E2B38"), 0.0, 0.8), off)
+				var off := Vector3(0.62 if k % 2 == 0 else -0.62, 0.12, 0.45 if k < 2 else -0.45)
+				_mesh(d, box(Vector3(absf(off.x), 0.06, 0.08)), dark, Vector3(off.x * 0.5, 0.1, off.z))
+				_mesh(d, cyl(0.06, 0.06, 0.14), dark, off)
+				_mesh(d, cyl(0.32, 0.32, 0.02, 14), _mat("rotor", CYAN, 1.2, 0.2), off + Vector3(0, 0.08, 0))
 			d.visible = false
 			_meshes.append(d)
 			var t := MeshInstance3D.new()
