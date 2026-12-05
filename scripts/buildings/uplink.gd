@@ -34,13 +34,13 @@ func _launch_fx(target: Vector3) -> void:
 
 
 func _build_visuals() -> void:
-	_mesh(self, cyl(1.6, 1.9, 0.5), _mat("base", Color(0.85, 0.85, 0.9)), Vector3(0, 0.25, 0))
-	_mesh(self, box(Vector3(1.4, 1.6, 1.4)), _mat("body", Color(0.6, 0.4, 1.0)), Vector3(0, 1.3, 0))
+	_mesh(self, cyl(1.6, 1.9, 0.5), _mat("base", Color("#2E2B38")), Vector3(0, 0.25, 0))
+	_mesh(self, box(Vector3(1.4, 1.6, 1.4)), _mat("body", Color("#EDE6D6")), Vector3(0, 1.3, 0))
 	_dish = Node3D.new()
 	_dish.position = Vector3(0, 2.6, 0)
 	add_child(_dish)
-	_mesh(_dish, cyl(1.6, 0.3, 0.5), _mat("dish", Color(1.0, 0.8, 0.3), 1.0, 0.7), Vector3.ZERO, Vector3(-PI / 2.5, 0, 0))
-	_mesh(self, torus(1.9, 2.1), _mat("ring", Color(0.6, 0.4, 1.0), 2.5), Vector3(0, 0.55, 0))
+	_mesh(_dish, cyl(1.6, 0.3, 0.5), _mat("dish", Color("#FF7A1A"), 1.0, 0.7), Vector3.ZERO, Vector3(-PI / 2.5, 0, 0))
+	_mesh(self, torus(1.9, 2.1), _mat("ring", Color("#EDE6D6"), 2.5), Vector3(0, 0.55, 0))
 	if not preview:
 		_shot = MeshInstance3D.new()
 		_shot.mesh = box(Vector3(1.4, 0.15, 1.8))

@@ -52,12 +52,12 @@ func _add_sync() -> void:
 
 
 func _build_visuals() -> void:
-	_mesh(self, box(Vector3(3.2, 0.4, 2.4)), _mat("base", Color(0.85, 0.85, 0.9)), Vector3(0, 0.2, 0))
-	_mesh(self, box(Vector3(2.8, 2.0, 2.0)), _mat("body", Color(0.3, 0.55, 0.95)), Vector3(0, 1.4, 0))
-	_mesh(self, box(Vector3(2.9, 0.3, 2.1)), _mat("trim", Color(1.0, 0.75, 0.1)), Vector3(0, 2.5, 0))
-	_mesh(self, cyl(0.25, 0.3, 1.2), _mat("chimney", Color(0.4, 0.4, 0.45), 0.0, 0.8), Vector3(0.9, 3.2, 0.5))
+	_mesh(self, box(Vector3(3.2, 0.4, 2.4)), _mat("base", Color("#2E2B38")), Vector3(0, 0.2, 0))
+	_mesh(self, box(Vector3(2.8, 2.0, 2.0)), _mat("body", Color("#EDE6D6")), Vector3(0, 1.4, 0))
+	_mesh(self, box(Vector3(2.9, 0.3, 2.1)), _mat("trim", Color("#FF7A1A")), Vector3(0, 2.5, 0))
+	_mesh(self, cyl(0.25, 0.3, 1.2), _mat("chimney", Color("#2E2B38"), 0.0, 0.8), Vector3(0.9, 3.2, 0.5))
 	for i in 2:
-		var g := _mesh(self, cyl(0.55, 0.55, 0.2, 10), _mat("gear", Color(0.8, 0.8, 0.85), 0.0, 0.9), Vector3(-0.6 + i * 1.0, 1.5, -1.05), Vector3(PI / 2, 0, 0))
+		var g := _mesh(self, cyl(0.55, 0.55, 0.2, 10), _mat("gear", Color("#EDE6D6"), 0.0, 0.9), Vector3(-0.6 + i * 1.0, 1.5, -1.05), Vector3(PI / 2, 0, 0))
 		_gears.append(g)
 	if not preview:
 		_label = Label3D.new()

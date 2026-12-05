@@ -28,12 +28,12 @@ func host_tick(delta: float) -> void:
 
 
 func _build_visuals() -> void:
-	_mesh(self, cyl(1.0, 1.2, 0.4), _mat("base", Color(0.85, 0.85, 0.9)), Vector3(0, 0.6, 0))
-	_mesh(self, box(Vector3(1.2, 1.4, 1.2)), _mat("body", Color(1.0, 0.75, 0.1)), Vector3(0, 1.5, 0))
-	_mesh(self, box(Vector3(1.3, 0.25, 1.3)), _mat("stripe", Color(0.15, 0.15, 0.18)), Vector3(0, 1.9, 0))
-	_mesh(self, cyl(0.12, 0.12, 1.6), _mat("arm", Color(0.5, 0.5, 0.55)), Vector3(0, 2.8, 0))
+	_mesh(self, cyl(1.0, 1.2, 0.4), _mat("base", Color("#2E2B38")), Vector3(0, 0.6, 0))
+	_mesh(self, box(Vector3(1.2, 1.4, 1.2)), _mat("body", Color("#FF7A1A")), Vector3(0, 1.5, 0))
+	_mesh(self, box(Vector3(1.3, 0.25, 1.3)), _mat("stripe", Color("#2E2B38")), Vector3(0, 1.9, 0))
+	_mesh(self, cyl(0.12, 0.12, 1.6), _mat("arm", Color("#2E2B38")), Vector3(0, 2.8, 0))
 	_mesh(self, sphere(0.25), _mat("lamp", Color(1.0, 0.5, 0.1), 3.0), Vector3(0, 3.65, 0))
-	_drill = _mesh(self, cyl(0.45, 0.0, 1.3), _mat("drill", Color(0.7, 0.72, 0.78), 0.0, 0.9), Vector3(0, -0.1, 0))
+	_drill = _mesh(self, cyl(0.45, 0.0, 1.3), _mat("drill", Color("#2E2B38"), 0.0, 0.9), Vector3(0, -0.1, 0))
 	_tip = Marker3D.new()
 	_tip.position = Vector3(0, -0.6, 0)
 	add_child(_tip)

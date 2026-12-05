@@ -49,9 +49,9 @@ func _add_sync() -> void:
 
 
 func _build_visuals() -> void:
-	_mesh(self, cyl(1.4, 1.7, 0.5), _mat("base", Color(0.85, 0.85, 0.9)), Vector3(0, 0.25, 0))
-	_mesh(self, cyl(0.25, 0.5, 7.0), _mat("mast", Color(0.95, 0.5, 0.15)), Vector3(0, 4.0, 0))
-	_ring = _mesh(self, torus(1.2, 1.4), _mat("ring", Color(0.4, 0.9, 1.0), 3.0), Vector3(0, 6.0, 0))
+	_mesh(self, cyl(1.4, 1.7, 0.5), _mat("base", Color("#2E2B38")), Vector3(0, 0.25, 0))
+	_mesh(self, cyl(0.25, 0.5, 7.0), _mat("mast", Color("#FF7A1A")), Vector3(0, 4.0, 0))
+	_ring = _mesh(self, torus(1.2, 1.4), _mat("ring", Color("#4CD3FF"), 3.0), Vector3(0, 6.0, 0))
 	_lamp = _mesh(self, sphere(0.5), _mat("lamp", Color(1.0, 0.3, 0.6), 4.0), Vector3(0, 7.8, 0))
 	if not preview:
 		_label = Label3D.new()

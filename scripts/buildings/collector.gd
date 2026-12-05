@@ -17,12 +17,12 @@ func energy_rate(accretion: float) -> float:
 
 
 func _build_visuals() -> void:
-	_mesh(self, cyl(0.9, 1.1, 0.4), _mat("base", Color(0.85, 0.85, 0.9)), Vector3(0, 0.2, 0))
-	_mesh(self, cyl(0.15, 0.2, 2.2), _mat("pole", Color(0.5, 0.5, 0.55), 0.0, 0.8), Vector3(0, 1.4, 0))
+	_mesh(self, cyl(0.9, 1.1, 0.4), _mat("base", Color("#2E2B38")), Vector3(0, 0.2, 0))
+	_mesh(self, cyl(0.15, 0.2, 2.2), _mat("pole", Color("#2E2B38"), 0.0, 0.8), Vector3(0, 1.4, 0))
 	_dish = Node3D.new()
 	_dish.position = Vector3(0, 2.6, 0)
 	add_child(_dish)
-	_mesh(_dish, cyl(1.3, 0.2, 0.5), _mat("dish", Color(0.95, 0.95, 1.0), 0.0, 0.7), Vector3(0, 0, -0.1), Vector3(-PI / 2, 0, 0))
+	_mesh(_dish, cyl(1.3, 0.2, 0.5), _mat("dish", Color("#EDE6D6"), 0.0, 0.7), Vector3(0, 0, -0.1), Vector3(-PI / 2, 0, 0))
 	_mesh(_dish, sphere(0.18), _mat("emit", Color(0.7, 0.5, 1.0), 4.0), Vector3(0, 0, -0.9))
 	if not preview:
 		_beam = MeshInstance3D.new()

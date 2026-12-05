@@ -97,9 +97,9 @@ func _add_sync() -> void:
 
 
 func _build_visuals() -> void:
-	_mesh(self, cyl(2.2, 2.5, 0.5), _mat("base", Color(0.85, 0.85, 0.9)), Vector3(0, 0.25, 0))
-	_mesh(self, cyl(1.6, 2.0, 1.4), _mat("hangar", Color(0.95, 0.75, 0.15)), Vector3(0, 1.2, 0))
-	_mesh(self, sphere(1.6), _mat("dome", Color(0.4, 0.8, 1.0), 0.6, 0.6), Vector3(0, 1.9, 0), Vector3.ZERO, Vector3(1, 0.5, 1))
+	_mesh(self, cyl(2.2, 2.5, 0.5), _mat("base", Color("#2E2B38")), Vector3(0, 0.25, 0))
+	_mesh(self, cyl(1.6, 2.0, 1.4), _mat("hangar", Color("#EDE6D6")), Vector3(0, 1.2, 0))
+	_mesh(self, sphere(1.6), _mat("dome", Color("#4CD3FF"), 0.6, 0.6), Vector3(0, 1.9, 0), Vector3.ZERO, Vector3(1, 0.5, 1))
 	for i in 3:
 		var a := i * TAU / 3.0
 		_mesh(self, sphere(0.2), _mat("lamp", Color(0.3, 1.0, 0.5), 3.0), Vector3(cos(a) * 2.2, 0.6, sin(a) * 2.2))
@@ -108,11 +108,11 @@ func _build_visuals() -> void:
 			var d := Node3D.new()
 			d.top_level = true
 			add_child(d)
-			_mesh(d, box(Vector3(1.0, 0.35, 1.0)), _mat("drone", Color(0.95, 0.95, 1.0)), Vector3.ZERO)
+			_mesh(d, box(Vector3(1.0, 0.35, 1.0)), _mat("drone", Color("#EDE6D6")), Vector3.ZERO)
 			_mesh(d, sphere(0.22), _mat("eye", Color(0.3, 1.0, 0.5), 3.0), Vector3(0, 0, -0.5))
 			for k in 4:
 				var off := Vector3(0.6 if k % 2 == 0 else -0.6, 0.2, 0.6 if k < 2 else -0.6)
-				_mesh(d, cyl(0.35, 0.35, 0.04, 10), _mat("rotor", Color(0.3, 0.3, 0.35), 0.0, 0.8), off)
+				_mesh(d, cyl(0.35, 0.35, 0.04, 10), _mat("rotor", Color("#2E2B38"), 0.0, 0.8), off)
 			d.visible = false
 			_meshes.append(d)
 			var t := MeshInstance3D.new()

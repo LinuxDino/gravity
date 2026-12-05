@@ -64,11 +64,11 @@ func _add_sync() -> void:
 
 
 func _build_visuals() -> void:
-	_mesh(self, cyl(5.0, 5.4, 0.5, 32), _mat("pad", Color(0.35, 0.35, 0.4), 0.0, 0.6), Vector3(0, 0.25, 0))
-	_mesh(self, torus(4.3, 4.7), _mat("ring", Color(1.0, 0.75, 0.1), 2.0), Vector3(0, 0.52, 0))
+	_mesh(self, cyl(5.0, 5.4, 0.5, 32), _mat("pad", Color("#2E2B38"), 0.0, 0.6), Vector3(0, 0.25, 0))
+	_mesh(self, torus(4.3, 4.7), _mat("ring", Color("#FF7A1A"), 2.0), Vector3(0, 0.52, 0))
 	for i in 4:
 		var a := i * TAU / 4.0 + PI / 4.0
-		_mesh(self, box(Vector3(0.35, 6.0, 0.35)), _mat("scaffold", Color(1.0, 0.55, 0.15)), Vector3(cos(a) * 4.6, 3.2, sin(a) * 4.6))
+		_mesh(self, box(Vector3(0.35, 6.0, 0.35)), _mat("scaffold", Color("#FF7A1A")), Vector3(cos(a) * 4.6, 3.2, sin(a) * 4.6))
 	if not preview:
 		_ship_root = Node3D.new()
 		_ship_root.position = Vector3(0, 3.2, 0)

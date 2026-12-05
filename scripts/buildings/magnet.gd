@@ -43,14 +43,14 @@ func _nearest_cannon() -> SnackCannon:
 
 
 func _build_visuals() -> void:
-	_mesh(self, cyl(0.9, 1.1, 0.4), _mat("base", Color(0.85, 0.85, 0.9)), Vector3(0, 0.2, 0))
-	_mesh(self, cyl(0.2, 0.3, 3.0), _mat("pole", Color(0.55, 0.55, 0.6), 0.0, 0.8), Vector3(0, 1.8, 0))
+	_mesh(self, cyl(0.9, 1.1, 0.4), _mat("base", Color("#2E2B38")), Vector3(0, 0.2, 0))
+	_mesh(self, cyl(0.2, 0.3, 3.0), _mat("pole", Color("#2E2B38"), 0.0, 0.8), Vector3(0, 1.8, 0))
 	# The silly horseshoe magnet on top.
 	_mesh(self, torus(0.5, 0.85), _mat("red", Color(0.95, 0.15, 0.15)), Vector3(0, 3.7, 0), Vector3(PI / 2, 0, 0))
-	_mesh(self, box(Vector3(0.36, 0.4, 0.36)), _mat("tips", Color(0.9, 0.9, 0.95), 0.0, 0.9), Vector3(-0.67, 3.25, 0))
-	_mesh(self, box(Vector3(0.36, 0.4, 0.36)), _mat("tips", Color(0.9, 0.9, 0.95), 0.0, 0.9), Vector3(0.67, 3.25, 0))
-	_ring = _mesh(self, torus(1.4, 1.55), _mat("glow", Color(0.3, 0.8, 1.0), 3.0), Vector3(0, 1.0, 0))
-	_ring2 = _mesh(self, torus(1.9, 2.0), _mat("glow", Color(0.3, 0.8, 1.0), 3.0), Vector3(0, 0.6, 0))
+	_mesh(self, box(Vector3(0.36, 0.4, 0.36)), _mat("tips", Color("#EDE6D6"), 0.0, 0.9), Vector3(-0.67, 3.25, 0))
+	_mesh(self, box(Vector3(0.36, 0.4, 0.36)), _mat("tips", Color("#EDE6D6"), 0.0, 0.9), Vector3(0.67, 3.25, 0))
+	_ring = _mesh(self, torus(1.4, 1.55), _mat("glow", Color("#4CD3FF"), 3.0), Vector3(0, 1.0, 0))
+	_ring2 = _mesh(self, torus(1.9, 2.0), _mat("glow", Color("#4CD3FF"), 3.0), Vector3(0, 0.6, 0))
 
 
 func _animate(delta: float) -> void:

@@ -56,19 +56,19 @@ func _fire(r: Rock, target: Vector3, w: World) -> void:
 
 
 func _build_visuals() -> void:
-	_mesh(self, cyl(1.3, 1.5, 0.5), _mat("base", Color(0.85, 0.85, 0.9)), Vector3(0, 0.25, 0))
+	_mesh(self, cyl(1.3, 1.5, 0.5), _mat("base", Color("#2E2B38")), Vector3(0, 0.25, 0))
 	_turret = Node3D.new()
 	_turret.position = Vector3(0, 1.4, 0)
 	add_child(_turret)
-	_mesh(_turret, sphere(0.9), _mat("body", Color(1.0, 0.45, 0.15)), Vector3.ZERO)
-	_mesh(_turret, cyl(0.32, 0.42, 2.6), _mat("barrel", Color(0.3, 0.3, 0.35), 0.0, 0.8), Vector3(0, 0, -1.4), Vector3(PI / 2, 0, 0))
-	_mesh(_turret, torus(0.32, 0.5), _mat("ring", Color(1.0, 0.8, 0.2), 2.0), Vector3(0, 0, -2.7), Vector3(PI / 2, 0, 0))
+	_mesh(_turret, sphere(0.9), _mat("body", Color("#EDE6D6")), Vector3.ZERO)
+	_mesh(_turret, cyl(0.32, 0.42, 2.6), _mat("barrel", Color("#2E2B38"), 0.0, 0.8), Vector3(0, 0, -1.4), Vector3(PI / 2, 0, 0))
+	_mesh(_turret, torus(0.32, 0.5), _mat("ring", Color("#FF7A1A"), 2.0), Vector3(0, 0, -2.7), Vector3(PI / 2, 0, 0))
 	_muzzle = Marker3D.new()
 	_muzzle.position = Vector3(0, 0, -3.0)
 	_turret.add_child(_muzzle)
 	# Hopper (funnel) on the side.
-	_mesh(self, cyl(1.0, 0.4, 1.0), _mat("hopper", Color(0.8, 0.8, 0.85), 0.0, 0.6), Vector3(1.9, 1.0, 0))
-	_mesh(self, torus(0.85, 1.05), _mat("hopglow", Color(0.3, 0.8, 1.0), 2.5), Vector3(1.9, 1.5, 0))
+	_mesh(self, cyl(1.0, 0.4, 1.0), _mat("hopper", Color("#EDE6D6"), 0.0, 0.6), Vector3(1.9, 1.0, 0))
+	_mesh(self, torus(0.85, 1.05), _mat("hopglow", Color("#4CD3FF"), 2.5), Vector3(1.9, 1.5, 0))
 	_hopper = Marker3D.new()
 	_hopper.position = Vector3(1.9, 1.6, 0)
 	add_child(_hopper)

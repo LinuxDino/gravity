@@ -113,7 +113,10 @@ func _mat(key: String, color: Color, emission: float = 0.0, metallic: float = 0.
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.metallic = metallic
-	m.roughness = 0.45
+	m.roughness = 0.4
+	m.rim_enabled = true
+	m.rim = 0.3
+	m.rim_tint = 0.5
 	if emission > 0.0:
 		m.emission_enabled = true
 		m.emission = color
