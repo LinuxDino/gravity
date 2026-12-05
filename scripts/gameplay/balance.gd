@@ -22,7 +22,7 @@ const MINE_DPS := 1.6
 const GRAB_RANGE := 12.0
 const HOLD_DISTANCE := 3.2
 const THROW_SPEED := 26.0
-const MAX_ROCKS := 160
+const MAX_ROCKS := 220
 
 # --- Compressor core -------------------------------------------------------
 ## Mass needed to collapse, per player count (solo, 2, 3, 4 players).
@@ -79,6 +79,21 @@ const BOARD_RANGE := 8.0
 ## Tractor "power": rocks heavier than this get carried slower (help each other!).
 const TOOL_POWER := 6.0
 const SHIP_POWER := 120.0
+## Extra pulling power each helper adds when grabbing something heavy together.
+const HELPER_POWER := 60.0
+
+# --- Space around the planet (Act 3) ------------------------------------------
+const BELT_COUNT := 26
+const BELT_RADIUS_MIN := 170.0
+const BELT_RADIUS_MAX := 250.0
+const BELT_INCLINATION := 0.18
+const ASTEROID_MASS_MIN := 15.0
+const ASTEROID_MASS_MAX := 90.0
+const MOON_ORBIT := 420.0
+const MOON_MASS := 600.0
+const MOON_SIZE := 11.0
+## Hole mass cap once the planet goal is reached (it's allowed to get scary).
+const HOLE_MAX_MASS_SPACE := 6.0
 ## The junk ship's blueprint (parts delivered to the Launch Pad).
 const SHIP_COST := {"plate": 24, "circuit": 10, "thruster": 4}
 const BUILD_RANGE := 18.0

@@ -69,6 +69,7 @@ func _on_session_started() -> void:
 		if Net.load_save:
 			Net.load_save = false
 			load_game(SaveGame.read())
+		_spawn_space()
 		if "--dev-hole" in OS.get_cmdline_user_args():
 			_dev_hole.call_deferred()
 		if "--dev-machines" in OS.get_cmdline_user_args():
@@ -181,6 +182,8 @@ func load_game(d: Dictionary) -> void:
 	var m: Dictionary = d.get("milestones", {})
 	quake_done = bool(m.get("quake", false))
 	planet_goal_done = bool(m.get("planet_goal", false))
+	if planet_goal_done:
+		hole.max_mass = Balance.HOLE_MAX_MASS_SPACE
 	var h: Dictionary = d.get("hole", {})
 	if bool(h.get("active", false)):
 		_activate_hole.rpc(SaveGame.array_to_vec(h.get("position")), float(h.get("mass", Balance.HOLE_START_MASS)))
@@ -389,6 +392,33 @@ func ship_parts_delivered() -> Dictionary:
 	return pad.delivered() if pad else {}
 
 
+# --- Space: asteroid belt and a moon (host) -------------------------------------
+
+func _spawn_space() -> void:
+	if Engine.has_meta("no_space") or "--no-space" in OS.get_cmdline_user_args():
+		return
+	var gm := planet.surface_gravity * planet.radius * planet.radius
+	var tilt := Basis(Vector3.RIGHT, Balance.BELT_INCLINATION)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	for i in Balance.BELT_COUNT:
+		var r := rng.randf_range(Balance.BELT_RADIUS_MIN, Balance.BELT_RADIUS_MAX)
+		var a := rng.randf() * TAU
+		var pos := tilt * Vector3(cos(a) * r, rng.randf_range(-6.0, 6.0), sin(a) * r)
+		var vel := tilt * Vector3(-sin(a), 0.0, cos(a)) * sqrt(gm / r)
+		var m := rng.randf_range(Balance.ASTEROID_MASS_MIN, Balance.ASTEROID_MASS_MAX)
+		_spawn_space_rock(pos, vel, Rock.LAYER_ASTEROID, m, 1.4 + m / 30.0)
+	var ma := 2.2
+	var mpos := Vector3(cos(ma), 0.25, sin(ma)).normalized() * Balance.MOON_ORBIT
+	var mvel := Vector3(-sin(ma), 0.0, cos(ma)).normalized() * sqrt(gm / Balance.MOON_ORBIT)
+	_spawn_space_rock(mpos, mvel, Rock.LAYER_MOON, Balance.MOON_MASS, Balance.MOON_SIZE)
+
+
+func _spawn_space_rock(pos: Vector3, vel: Vector3, layer: int, m: float, sz: float) -> void:
+	_next_rock_id += 1
+	rock_spawner.spawn({"id": _next_rock_id, "pos": pos, "vel": vel, "layer": layer, "mass": m, "size": sz})
+
+
 # --- Ship ------------------------------------------------------------------------
 
 func spawn_ship(xform: Transform3D) -> void:
@@ -563,7 +593,7 @@ func _on_tile_broken(tile_id: int, layer: int, center: Vector3, normal: Vector3)
 		_next_rock_id += 1
 		rock_spawner.spawn({
 			"id": _next_rock_id, "pos": pos, "vel": vel, "layer": layer,
-			"mass": mass_each, "size": clampf(0.55 + mass_each * 0.25, 0.55, 1.4),
+			"mass": mass_each, "size": clampf(0.55 + mass_each * 0.25, 0.55, 1.6),
 		})
 
 
@@ -657,7 +687,8 @@ func _milestone(what: String) -> void:
 			hud.show_message("THE SHIP IS READY!\nIt's held together with tape and optimism.\nWalk up and press Y / E to board.", 6.0)
 		"planet_goal":
 			planet_goal_done = true
-			hud.show_message("%d%% OF THE PLANET EATEN!\nSnack Corp is shipping you a ship. (Coming in M5)" % int(Balance.PLANET_GOAL * 100.0), 6.0)
+			hole.max_mass = Balance.HOLE_MAX_MASS_SPACE
+			hud.show_message("%d%% OF THE PLANET EATEN!\nBuild a Fabricator and a Launch Pad, then go catch asteroids.\nThe hole may now grow bigger. Gulp." % int(Balance.PLANET_GOAL * 100.0), 7.0)
 
 
 func _update_held(_delta: float) -> void:
@@ -678,7 +709,7 @@ func _update_held(_delta: float) -> void:
 		# Heavy things follow slowly: grab them together (or use the ship).
 		var helpers: Array = r.get_meta("helpers", [])
 		for h: int in helpers:
-			power += Balance.SHIP_POWER if is_pilot(h) else Balance.TOOL_POWER
+			power += Balance.SHIP_POWER if is_pilot(h) else Balance.HELPER_POWER
 		var follow := clampf(power / maxf(r.rock_mass, 0.01), 0.05, 1.0)
 		var vel := (target - r.global_position) * 14.0 * follow
 		if ship and is_pilot(id):

@@ -76,3 +76,23 @@ func test_launch_pad_builds_ship_then_board_and_fly() -> void:
 	assert_true(p.vehicle == null, "left the ship")
 	assert_eq(ship.pilot_id, 0, "no pilot")
 	Net.end_session()
+
+
+func test_asteroid_belt_orbits_and_moon_needs_teamwork() -> void:
+	Engine.remove_meta("no_space")
+	var w: World = await _world()
+	Engine.set_meta("no_space", true)
+	var space := tree.get_nodes_in_group("space_rocks")
+	assert_eq(space.size(), Balance.BELT_COUNT + 1, "belt + moon")
+	var a := space[0] as Rock
+	var r0 := a.global_position.length()
+	await _frames(120)
+	var r1 := a.global_position.length()
+	assert_true(absf(r1 - r0) < 8.0, "stays roughly in orbit (%f -> %f)" % [r0, r1])
+	assert_true(a.linear_velocity.length() > 5.0, "moving")
+	var moon: Rock = null
+	for n: Node in space:
+		if (n as Rock).layer == Rock.LAYER_MOON:
+			moon = n
+	assert_true(moon != null and moon.rock_mass >= 500.0, "a heavy moon")
+	Net.end_session()

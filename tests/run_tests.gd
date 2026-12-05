@@ -11,6 +11,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	Engine.set_meta("no_space", true) # tests: no asteroid belt unless a test asks
 	var files := DirAccess.get_files_at(TEST_DIR)
 	var total := 0
 	var failed := 0
