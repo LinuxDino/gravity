@@ -6,9 +6,14 @@ extends RigidBody3D
 ## Flight is "6DOF-light": move with the left stick, rise/sink with A/B,
 ## steer with the right stick or mouse. It auto-levels near planets.
 
-## Seat = where the player's feet go; eyes are ~1.65 m above.
-const SEATS: Array[Vector3] = [Vector3(0, -0.85, -2.45), Vector3(-0.8, -1.3, -0.4), Vector3(0.8, -1.3, -0.4), Vector3(0, -1.3, 1.0)]
-const EXIT_OFFSET := Vector3(3.4, -1.0, -1.2)
+## Hull scale: the model is designed ~10.5 m long; the flying ship is this much bigger.
+const SCALE := 1.45
+const HULL_CUTOUT := preload("res://shaders/hull_cutout.gdshader")
+const CANOPY_GLASS := preload("res://shaders/canopy_glass.gdshader")
+## Seat = where the player's feet go (ship-local metres); eyes are ~1.65 m above.
+## (Same as ShipCabin.SEATS: pilot deck, then three cabin seats.)
+const SEATS: Array[Vector3] = [Vector3(0, -0.65, -3.55), Vector3(-1.15, -1.7, -0.9), Vector3(1.15, -1.7, -0.9), Vector3(0, -1.7, 1.7)]
+const EXIT_OFFSET := Vector3(3.4, -1.0, -1.2) * SCALE
 
 @export var pilot_id: int = 0
 @export var thrust: float = 26.0
@@ -20,6 +25,7 @@ const EXIT_OFFSET := Vector3(3.4, -1.0, -1.2)
 var seats: Dictionary = {}
 var _steer: Vector2 = Vector2.ZERO
 var _flames: Array[GPUParticles3D] = []
+var _screens: Dictionary = {}
 var _engine: AudioStreamPlayer3D
 
 
@@ -32,6 +38,9 @@ func _ready() -> void:
 	can_sleep = false
 	collision_layer = 1 | 8
 	collision_mask = 1 | 4
+	($Model as Node3D).scale = Vector3.ONE * SCALE
+	_scale_collision()
+	_screens = ShipCabin.build(self, SCALE)
 	_rebuild_model()
 	_build_flames()
 	_engine = AudioStreamPlayer3D.new()
@@ -61,6 +70,33 @@ func _rebuild_model() -> void:
 		c.queue_free()
 	_junk = junkness()
 	ShipModel.build(model, 1.0, {}, _junk)
+	# Cut the cockpit opening (the cabin interior shows through the canopy).
+	var hull := model.find_child("Hull", false, false) as MeshInstance3D
+	if hull:
+		var cut := ShaderMaterial.new()
+		cut.shader = HULL_CUTOUT
+		hull.material_override = cut
+	var canopy := model.find_child("Canopy", false, false) as MeshInstance3D
+	if canopy:
+		var glass := ShaderMaterial.new()
+		glass.shader = CANOPY_GLASS
+		canopy.material_override = glass
+
+
+## Collision shapes are authored for the 10.5 m model: scale them to match.
+func _scale_collision() -> void:
+	for c in get_children():
+		var cs := c as CollisionShape3D
+		if cs == null or cs.shape == null:
+			continue
+		cs.position *= SCALE
+		var sh := cs.shape.duplicate() as Shape3D
+		if sh is CapsuleShape3D:
+			(sh as CapsuleShape3D).radius *= SCALE
+			(sh as CapsuleShape3D).height *= SCALE
+		elif sh is BoxShape3D:
+			(sh as BoxShape3D).size *= SCALE
+		cs.shape = sh
 
 
 func seat_transform(index: int) -> Transform3D:
@@ -73,7 +109,7 @@ func exit_point() -> Vector3:
 
 ## Point in front of the ship where the tractor beam holds things.
 func hold_point(distance: float) -> Vector3:
-	return global_position - global_basis.z * distance
+	return global_position - global_basis.z * (distance + 7.5 * (SCALE - 1.0))
 
 
 func forward() -> Vector3:
@@ -179,9 +215,16 @@ func _set_thrusting(on: bool) -> void:
 	thrusting = on
 
 
-func _process(_delta: float) -> void:
+var _screen_t: float = 0.0
+
+
+func _process(delta: float) -> void:
 	if absf(junkness() - _junk) > 0.01:
 		_rebuild_model()
+	_screen_t -= delta
+	if _screen_t <= 0.0:
+		_screen_t = 0.2
+		_update_screens()
 	for f in _flames:
 		f.emitting = thrusting or pilot_id != 0
 		f.amount_ratio = 1.0 if thrusting else 0.3
@@ -194,7 +237,8 @@ func _process(_delta: float) -> void:
 
 
 func _build_flames() -> void:
-	for pos: Vector3 in [Vector3(-2.85, -0.35, 5.4), Vector3(2.85, -0.35, 5.4), Vector3(0, 0.15, 5.05)]:
+	for p: Vector3 in [Vector3(-2.85, -0.35, 5.4), Vector3(2.85, -0.35, 5.4), Vector3(0, 0.15, 5.05)]:
+		var pos := p * SCALE
 		var f := GPUParticles3D.new()
 		f.amount = 50
 		f.lifetime = 0.4
@@ -216,7 +260,7 @@ func _build_flames() -> void:
 		pm.color_ramp = ramp
 		f.process_material = pm
 		var q := QuadMesh.new()
-		q.size = Vector2(0.6, 0.6)
+		q.size = Vector2(0.6, 0.6) * SCALE
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/trail_particle.gdshader")
 		m.set_shader_parameter("energy", 4.0)
@@ -226,3 +270,19 @@ func _build_flames() -> void:
 		f.visibility_aabb = AABB(Vector3(-50, -50, -50), Vector3(100, 100, 100))
 		add_child(f)
 		_flames.append(f)
+
+
+## Dash readouts (only worth updating while someone local is aboard).
+func _update_screens() -> void:
+	if _screens.is_empty() or not multiplayer.get_unique_id() in seats:
+		return
+	var w := get_tree().get_first_node_in_group("world") as World
+	(_screens["left"] as Label3D).text = "SPEED\n%d m/s" % int(linear_velocity.length())
+	var mid := "HOLE\nnot born yet"
+	if w and w.hole.active:
+		mid = "HOLE\n%d m · %.2f mass" % [int(global_position.distance_to(w.hole.global_position)), w.hole.mass]
+	(_screens["mid"] as Label3D).text = mid
+	var alt := 0.0
+	if w:
+		alt = global_position.distance_to(w.planet.global_position) - w.planet.radius
+	(_screens["right"] as Label3D).text = "ALTITUDE\n%d m\nCREW %d/4" % [int(alt), seats.size()]

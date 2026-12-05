@@ -572,7 +572,7 @@ func _update_tip(world: World, local: Player, delta: float) -> void:
 	if step != Profile.tutorial_step:
 		Profile.set_tutorial_step(step)
 	var txt := Tutorial.current_text(step)
-	_tip_panel.visible = txt != "" and not (local.build and local.build.active) and not local.is_pilot()
+	_tip_panel.visible = txt != "" and not (local.build and local.build.active) and local.vehicle == null
 	_tip_label.text = txt
 	var chip := _tip_panel.get_node("Row/Chip") as PanelContainer
 	if txt != "" and String(chip.get_meta("action")) != Tutorial.current_action(step):
@@ -604,7 +604,7 @@ func _update_aim(local: Player) -> void:
 			_:
 				prompts = [["build_menu", "Build"]]
 		if local.vehicle:
-			prompts = [["tool_primary", "Drill"], ["interact", "Leave seat"]]
+			prompts = [["interact", "Leave seat"]]
 		elif tool.near_ship() != null and tool.aim_state != MultiTool.Aim.ROCK:
 			center = [["interact", "Board JUNK-01"]]
 	_set_prompts(_prompts, prompts)

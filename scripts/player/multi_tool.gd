@@ -94,6 +94,12 @@ func _local_input(delta: float) -> void:
 	var secondary := Input.is_action_pressed("tool_secondary")
 	aim_state = _classify(hit, from, dir)
 
+	# Passengers ride along: no drill in the cabin (viewmodel hidden in _process).
+	if player.vehicle != null and not player.is_pilot():
+		aim_state = Aim.NONE
+		if Input.is_action_just_pressed("interact"):
+			world().request_unboard.rpc_id(1)
+		return
 	if Input.is_action_just_pressed("interact"):
 		if player.vehicle != null:
 			world().request_unboard.rpc_id(1)
@@ -345,7 +351,7 @@ func _update_visuals() -> void:
 			_glow.global_position = player.beam_end + back * 0.5
 		_glow.light_energy = lerpf(_glow.light_energy, 3.0 if drilling else 0.0, 0.3)
 	if player.is_local():
-		viewmodel.visible = not player.is_pilot()
+		viewmodel.visible = player.vehicle == null
 	var start := muzzle_position()
 	_place_beam(beam, start, player.beam_end, player.mining)
 	if player.mining and not hum.playing:

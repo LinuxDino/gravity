@@ -212,6 +212,10 @@ func _dev_ship(board: bool = false) -> void:
 		await get_tree().create_timer(0.3).timeout
 		p.global_position = ships.get_child(0).global_position + up * 1.0
 		request_board()
+		var seat_arg := int(_dev_arg("--dev-seat=", "0"))
+		if seat_arg > 0:
+			await get_tree().create_timer(0.3).timeout
+			p.set_vehicle(ships.get_child(0) as Ship, seat_arg)
 
 
 ## Dev/screenshot shortcut: resources + one of each machine near spawn.
