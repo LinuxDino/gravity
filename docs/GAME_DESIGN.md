@@ -1,70 +1,109 @@
 # Game Design — Singularity Snacks
 
 ## Pitch
-"You and your friends feed a black hole until it eats the galaxy."
+"Stranded on a planet, you and your friends build a black hole, feed it the planet, then the galaxy, until it blows up the universe."
 
-## Inspiration
-- **Moon Sweepers** (Oct 2026, co-op, clean the Moon starting with a toothbrush): huge success from a silly one-line idea + satisfying progression + automation + friends.
-- "Eat things and grow": Katamari Damacy, Hole.io, Donut County.
-- Co-op proximity-voice hits: R.E.P.O., Lethal Company, PEAK.
+A first-person co-op survival-factory game. You start on foot and end up running a galaxy-wide feeding machine around a black hole wrapped in a Dyson sphere.
 
 ## Pillars
-1. **Satisfying:** stuff falls in, the hole grows, everything glows. Every throw feels good.
-2. **Scale:** you start feeding it pebbles and end up feeding it stars.
-3. **Friends:** it's more fun together, and voice chat is part of the game.
-4. **Real astro, made fun:** real black hole physics as gameplay (lensing, time dilation, spaghettification, Hawking radiation).
+1. **Build it, feed it, keep it alive.** The black hole is your project, your power plant and your pet. It needs you all the time.
+2. **Scale.** You start with a hand tool on one planet and finish with automation that eats stars.
+3. **Destruction feels good.** Planets crumble, chunks fly, the hole grows and everything glows.
+4. **Friends.** Co-op with proximity voice is part of the game, not an extra.
+5. **Real astro, made fun.** Real black hole physics drives the gameplay (see `BLACK_HOLE_PHYSICS.md`).
 
-## Core loop
-1. Fly your tug ship (controller, 6DOF-light: simple, not a flight sim).
-2. Grab objects with a tractor beam.
-3. Throw or tow them into the black hole.
-4. The hole gains mass and grows → the event horizon expands → bigger objects come within reach.
-5. Collect **Hawking radiation** (currency) given off by the hole.
-6. Spend it on upgrades and automation.
-7. Repeat on a bigger scale.
+## Format
+- **2–4 player online co-op** (Steam). Solo also works.
+- **First-person.** Controller-first, keyboard and mouse also work.
+- **Main story: 4–6 hours.** Groups finish it in 2–3 evenings. Sessions of 15–60 min with saves.
+- **After the ending:** endless mode / New Universe+ (start over with bonuses).
 
-## Scale ladder (stages)
-1. **Dust & Pebbles:** tutorial, a tiny hole
-2. **Asteroid Belt**
-3. **Moons**
-4. **Planets:** need several players to tow
-5. **Stars:** dangerous, hot
-6. **Other black holes:** merging (gravitational wave shockwave!)
-7. **Galaxy core:** the ending / prestige
+## The run (acts and target times)
 
-Each stage visibly changes the scene: the hole's size, disk brightness, lensing strength and music.
+| Act | Name | What happens | Target time |
+|---|---|---|---|
+| 0 | **Stranded** | A ship flies past and drops you on a small planet with a drop pod and basic tools. Tutorial: walk, mine, carry, build. | 0:00–0:10 |
+| 1 | **The Forge** | Build a **compressor core**. Mine the planet and feed the core. A density meter fills. At the threshold the core collapses: **first black hole**. | 0:10–0:35 |
+| 2 | **Eat the Planet** | The new hole is tiny and evaporates fast, so feed it constantly. Set up miners, ray guns, launch rails and rockets to send the planet up into it. The planet crumbles layer by layer (crust → mantle → core). | 0:35–1:30 |
+| 3 | **Liftoff** | Build your first ship from manufactured parts. Leave the dying planet. Catch asteroids and moons, tow and throw them in. Upgrade the ship and tools. | 1:30–2:30 |
+| 4 | **Dyson Sphere** | Build a Dyson swarm/shell around the hole. It harvests energy from the accretion disk. Energy now powers everything: factories, drones, launchers. Feeding more = more energy. | 2:30–3:45 |
+| 5 | **Galaxy** | Automate across systems: drone fleets, mass drivers, slingshot rings. Feed planets, stars and other black holes (mergers!). | 3:45–5:15 |
+| 6 | **Overload** | The hole becomes unstable. Final push to feed the galaxy core. It explodes: Big Bang ending. Then New Universe+. | 5:15–6:00 |
 
-## Mechanics
-- **Tractor beam:** grab, tow, throw. Bigger objects need upgraded beams or more players pulling together.
-- **Gravity:** everything near the hole gets pulled. Throwing well uses orbits and slingshots.
-- **Spaghettification:** fly too close and your ship gets stretched (funny, visible), then eaten. Respawn after a short delay. Friends can pull you out with a tow line if they're fast.
-- **Hawking radiation:** glowing particles from the hole. Fly through them to collect.
-- **Automation (mid/late game):** tractor drones, mass drivers that fire asteroids in, gravity-slingshot rings, asteroid mining rigs. From hands-on to running a cosmic conveyor belt.
-- **Accretion disk:** shows how much the hole is eating. Feed faster → brighter, hotter disk → bonus multiplier.
+The first black hole must happen in the first ~30 minutes. That's the hook.
 
-## Proximity voice (signature feature)
-- Voices are 3D positional: far away is quiet, close is loud.
-- **Time dilation:** the closer a speaker is to the event horizon, the slower and lower their voice sounds to others. At the edge it almost freezes.
-- Optional: a light radio-static filter at long range.
+## Core loops
+- **Minute to minute:** mine → carry/throw/launch → feed → watch the hole react.
+- **Session:** build automation so feeding runs without you, then go do the next thing.
+- **Run:** grow the hole up the scale ladder, unlock new tech by reaching mass milestones.
 
-## Controls (controller-first)
+## Key mechanics
+
+### The black hole
+- **Creating it:** real black holes form when mass is squeezed inside its Schwarzschild radius (Earth would have to fit in a 9 mm marble). In game: the compressor core crushes material; when density passes the threshold it collapses.
+- **Shrinking (Hawking evaporation):** real physics: small holes radiate faster and die faster. In game the hole loses mass all the time, fast when small, slow when big. Early it's fragile, later it's stable. A natural difficulty curve.
+- **If it starves:** it shrinks and output drops. If it fully evaporates, it pops in a bright flash and you must rebuild a core (big setback, not game over).
+- **Growing:** mass → bigger horizon → stronger gravity → bigger lensing, brighter disk. Feeding faster makes the disk hotter and gives more energy.
+- **Gravity:** pulls loose objects, debris and players. Fly or walk too close and you get spaghettified (funny, visible), then respawn. Friends can pull you out.
+
+### Getting material to the hole
+Progression of feeding methods, from hands-on to automated:
+1. Throw by hand (gravity gun / tractor beam)
+2. Carts and conveyors to the core
+3. Ray guns / launch beams that lift chunks into orbit
+4. Launch rails and rockets
+5. Ships towing asteroids and moons
+6. Drones, mass drivers, slingshot rings (galaxy scale)
+
+### Destroying the planet
+- The planet is made of layers: crust, mantle, core. Each layer has different resources.
+- Mining and launching visibly removes the planet. It shrinks, cracks and eventually breaks apart.
+- When the planet is almost gone you must already have your ship. That's the Act 2 → 3 pressure.
+
+### Resources and manufacturing
+- **Raw:** rock (feed mass), metal, ice, crystals, exotic matter (deep core, late game).
+- **Manufactured:** plates, circuits, thrusters, panels, Dyson segments.
+- Everything can either be fed to the hole (mass) or used to build (progress). That choice is the core tension.
+- **Energy:** early from solar/fuel; after the hole from accretion collectors; later from the Dyson sphere.
+
+### Ship (Act 3+)
+- Small co-op ship, first-person cockpit or flying in your suit near it.
+- Upgrades: thrust, tractor beam strength, cargo, shielding against tidal forces.
+- Big objects need several players pulling together.
+
+### Dyson sphere (Act 4+)
+- Built from segments around the hole. Each segment adds energy output.
+- Energy unlocks and powers automation. Output depends on how much the hole is eating.
+
+### Proximity voice (signature feature)
+- 3D positional voices: far is quiet, close is loud.
+- **Time dilation:** the closer a speaker is to the event horizon, the slower and lower their voice sounds (pitch = speaker dilation / listener dilation, exaggerated so it's audible).
+- Optional light radio static at long range or through the ship's comms.
+
+## Scale ladder
+pebbles → planet rock → asteroids → moons → planets → stars → black hole mergers → galaxy core.
+Each step changes the hole's size, disk brightness, lensing strength and the music.
+
+## Controls (controller-first, first-person)
 - Left stick: move · Right stick: look
-- Triggers: thrust up/down or boost
-- RB: tractor beam grab/release · RT (hold): throw charge
-- LB: ping a spot for friends
-- Keyboard and mouse should also work, but the controller is the main focus.
+- A: jump / jetpack · B: crouch
+- RT: use tool (mine / beam) · LT: secondary (throw / aim)
+- RB / LB: switch tool · Y: interact / build · X: carry / drop
+- D-pad: build menu, ping
+- Keyboard + mouse: WASD, mouse look, LMB/RMB tools, E interact, Tab build menu.
 
 ## Art direction
-- Clean stylized 3D, dark space, strong glow. Think "pretty science documentary meets toy."
-- Black hole: gravitational lensing, bright accretion disk with Doppler beaming (one side brighter), photon ring.
-- Ships: small, cute, readable, with a color per player.
+- Clean stylized 3D, dark space, strong glow. "Pretty science documentary meets toy."
+- Black hole: gravitational lensing, bright accretion disk with Doppler beaming, photon ring (done in M1).
+- Planets: stylized, readable layers, satisfying crumble.
 - All procedural or shader-made where possible.
 
-## Session feel
-- Short sessions are fine (15–30 min), with progress saved.
-- Solo is playable; co-op is better.
+## Ending
+The hole eats the galaxy and becomes unstable. Real big black holes don't explode, so this is the sci-fi part: an overload triggers a **Big Bang**. Credits roll over the new universe. Then **New Universe+**: start a new run with permanent bonuses (endless mode).
 
 ## Open questions (Dino decides)
-- Ship style: cute toy or sleek sci-fi?
-- Humor level: silly (snacks, a hungry hole with a face?) or calm and pretty?
-- Single endless world or stage-based runs with prestige?
+- Humor level: silly (snacks, a hungry hole with personality) or calm and pretty?
+- Look of the players and the ship: cute toy or sleek sci-fi?
+- Who dropped you on the planet, and why? (story framing for the energy goal)
+- How harsh is starving: setback only, or can a run be lost?
+- Does each player have their own role, or is everyone equal?

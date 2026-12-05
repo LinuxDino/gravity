@@ -56,3 +56,17 @@ Best effects, but: binary Blueprints and assets (hard for the AI), heavy hardwar
 - Tests: a small custom headless runner (`tests/run_tests.gd`), or GUT if it gets bigger.
 - Headless screenshots for visual checks.
 - GitHub repo under LinuxDino. CI later: export macOS/Windows/Linux builds on tag.
+
+## New for the planet-start design (2026-12-05)
+Decided:
+- **First-person player:** `CharacterBody3D` with `up_direction` set each frame to point away from the planet center (spherical gravity). Later the same controller works in zero-g/ship gravity.
+- **Gravity:** one gravity system for everything: planet gravity near planets, Paczyński–Wiita gravity near the black hole (Φ = −GM/(r − r_s), see `BLACK_HOLE_PHYSICS.md`).
+- **Hole evaporation:** game-tuned Hawking loss, dM/dt = −k / M² (clamped), so small holes are fragile and big ones stable.
+- **Networking:** unchanged (host-authoritative). The host owns planet destruction and the hole; clients get chunk-removal events, not full meshes.
+
+To decide in M3 (prototype both if needed):
+- **Destructible planet:**
+  - A) Voxel sphere + marching cubes in chunks (most freedom, heavier, needs a C++/GDExtension or a careful GDScript/compute-shader mesher).
+  - B) Layered shell of pre-cut chunks (crust/mantle/core pieces that break off as rigid bodies; cheaper, very "throwable", less free-form digging).
+  - Leaning B for M3 (fits the "throw it into the hole" loop and is easy to sync), A only if digging feels too limited.
+- **Large scale:** floating-origin or per-system scenes once we leave the planet (M5).

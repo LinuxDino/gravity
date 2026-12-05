@@ -1,51 +1,68 @@
 # Roadmap — Singularity Snacks
 
 Each milestone ends with a **macOS build** Dino plays, plus a short checklist of what to test.
+The vision changed on 2026-12-05 (planet start, first person, Dyson sphere). See `GAME_DESIGN.md`.
 
-## M0 — Setup
+## M0 — Setup ✅
 - [x] Godot 4.7 project, folder layout, `.gitignore`, export presets (macOS first)
 - [x] Headless test runner + screenshot script
 - [x] GitHub repo (LinuxDino/gravity)
 
-## M1 — Visual test ("does it look good?")
+## M1 — Black hole visual test ✅ (waiting for Dino's approval)
 - [x] Black hole: lensing shader + photon ring
 - [x] Accretion disk with Doppler beaming + glow
 - [x] Procedural starfield
 - [x] Some asteroids spiraling in with particle trails
-- [x] Simple orbit camera with controller (needs Dino's controller test)
-- **Gate:** Dino approves the look. If not → tune, or reconsider the engine.
+- [x] Simple orbit camera with controller
+- [ ] Physics accuracy pass from `BLACK_HOLE_PHYSICS.md` (after Dino's first look)
+- **Gate:** Dino approves the look.
 
 ## M2 — Co-op + voice test ("does multiplayer work?")
 - [ ] GodotSteam integrated (app ID 480)
 - [ ] Host/join through a Steam lobby + invite
-- [ ] 2 ships fly around, synced
+- [ ] 2 first-person players walk on a small round planet (gravity toward its center), synced
 - [ ] Proximity voice with Steam Voice
-- [ ] Time-dilation pitch shift near the black hole
+- [ ] Time-dilation pitch shift near a test black hole
 - **Gate:** voice is clear and synced. If not → switch to the Unity fallback now.
 
-## M3 — Core loop ("is it fun?")
-- [ ] Ship controls feel good on the controller
-- [ ] Tractor beam: grab, tow, throw
-- [ ] Gravity pull + orbits
-- [ ] Hole grows with mass, event horizon expands
-- [ ] Hawking radiation pickup (currency)
-- [ ] Spaghettification + respawn
+## M3 — Planet prototype ("is destroying a planet fun?")
+- [ ] First-person controller on a sphere: walk, jump, jetpack (controller feel)
+- [ ] Destructible layered planet (crust / mantle / core), choose the tech (see `TECH_DECISIONS.md`)
+- [ ] Mining tool: dig chunks out, pick them up, carry and throw them
+- [ ] Compressor core: feed it, density meter, **collapse into a black hole**
+- [ ] Hole on the planet: gravity pull, evaporation over time, feeding by hand
 - [ ] Basic sounds
-- **Gate:** 10 minutes solo is fun. 10 minutes with a friend is more fun.
+- **Gate:** the first 30 minutes (Acts 0–1) are fun solo, more fun with a friend.
 
-## M4 — Progression
-- [ ] Scale stages 1–4 (pebbles → planets)
-- [ ] Upgrade menu (beam strength, thrust, capacity)
-- [ ] Multi-player towing for big objects
+## M4 — Eat the Planet (Act 2)
+- [ ] Resources by layer, inventory, simple building
+- [ ] Automation tier 1: miners, conveyors, ray guns / launch beams, launch rails
+- [ ] The planet visibly shrinks and breaks apart
+- [ ] Hole stability: starving, popping, rebuilding
 - [ ] Save/load
+- **Gate:** eating a whole planet with friends feels great.
 
-## M5 — Automation
-- [ ] Tractor drones, mass drivers, slingshot rings, mining rigs
-- [ ] Stages 5–7 (stars, black hole merge, galaxy core)
+## M5 — Liftoff (Act 3)
+- [ ] Manufacturing chain (plates, circuits, thrusters)
+- [ ] Build the first ship, fly it in co-op
+- [ ] Asteroids and moons: tractor beam, tow, throw, multi-player towing
+- [ ] Ship and tool upgrades
 
-## M6 — Polish & Steam
+## M6 — Dyson Sphere (Act 4)
+- [ ] Energy system (solar → accretion collectors → Dyson)
+- [ ] Build Dyson segments around the hole, energy output tied to feeding rate
+- [ ] Energy powers factories and automation
+
+## M7 — Galaxy + Ending (Acts 5–6)
+- [ ] Automation tier 2: drones, mass drivers, slingshot rings
+- [ ] Multiple systems: planets, stars, black hole mergers
+- [ ] Overload → Big Bang ending, credits
+- [ ] New Universe+ / endless mode
+- **Gate:** a full run takes 4–6 hours and the pacing holds.
+
+## M8 — Polish & Steam
 - [ ] Menus, settings, quality presets, rebinding
 - [ ] Music + full SFX pass
 - [ ] Steam app ID, achievements, store page, trailer capture
 - [ ] macOS signing/notarization, Windows + Linux builds
-- [ ] Playtest with friends → balance
+- [ ] Playtests with friends → balance the pacing

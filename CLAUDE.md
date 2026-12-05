@@ -3,7 +3,7 @@
 Read this first. It's the project brief for Claude Code.
 
 ## What this is
-**Singularity Snacks** is a stylized 3D co-op space game. You and up to 3 friends fly small tug ships and feed a black hole: grab asteroids, moons, planets and stars, throw them in, and watch it grow until it eats the galaxy. It should be simple and addictive, played with a controller, with proximity voice chat.
+**Singularity Snacks** is a first-person co-op survival-factory game. A ship drops you and up to 3 friends on a planet. You build a compressor core, feed it until it collapses into a black hole, then feed it the whole planet. You build a ship, catch asteroids and moons, wrap the hole in a Dyson sphere for energy, automate feeding across the galaxy, and finally overload it into a Big Bang. The hole evaporates over time, so it always needs feeding. Main story 4–6 hours, then endless mode. Controller-first, proximity voice chat.
 
 - Owner / director / playtester: **Dino** (GitHub: LinuxDino)
 - Builder: **Claude** writes nearly all code, shaders and procedural assets
@@ -14,6 +14,7 @@ Read this first. It's the project brief for Claude Code.
 - `docs/TECH_DECISIONS.md`: engine choice and why, networking, voice, rendering
 - `docs/ROADMAP.md`: milestones in order. **Work milestone by milestone.**
 - `docs/RESEARCH.md`: research summary and sources (Dec 2026)
+- `docs/BLACK_HOLE_PHYSICS.md`: real black hole formulas and how the game uses them
 
 ## Hard decisions (don't re-open without asking Dino)
 - Engine: **Godot 4.7** (latest stable 4.x). GDScript, not C#.
@@ -22,6 +23,7 @@ Read this first. It's the project brief for Claude Code.
 - **Fallback:** if voice or co-op fails in Milestone 2, switch to Unity 6 LTS + FishNet + Dissonance. Decide in Milestone 2, never later.
 - Art: **procedural and shader-driven**, no store-bought art. Sound: CC0 packs plus procedural audio.
 - Players: 2–4 co-op. Solo must also work.
+- Camera: **first-person**.
 - Steam testing uses app ID **480** (Spacewar) until there's a real app ID.
 
 ## How to work
@@ -38,8 +40,8 @@ Read this first. It's the project brief for Claude Code.
 ## Project layout (planned)
 ```
 project.godot
-scenes/        main, black_hole, ship, asteroid, ui
-scripts/       gameplay, networking, voice, progression
+scenes/        main, black_hole, planet, player, ship, asteroid, ui
+scripts/       core, gameplay, player, planet, building, networking, voice, progression
 shaders/       black_hole_lensing, accretion_disk, starfield, glow
 audio/         sfx, music, buses
 tests/         run_tests.gd + test_*.gd

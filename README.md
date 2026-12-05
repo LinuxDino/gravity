@@ -2,15 +2,17 @@
 
 *Feed the void. Together.*
 
-A stylized 3D co-op space game. You and up to 3 friends pilot tiny tug ships and feed a black hole: asteroids, moons, planets, stars. The more it eats, the bigger it gets, until it swallows the galaxy.
+A first-person co-op space game. Stranded on a planet, you and up to 3 friends build a black hole, feed it the planet, build a ship, wrap the hole in a Dyson sphere and feed it the galaxy, until it blows up the universe.
 
-- Simple, addictive core loop
-- Controller-first
-- 2–4 player online co-op over Steam
+- Start on foot, end up automating a galaxy
+- The black hole evaporates, so you have to keep feeding it
+- Controller-first, first-person
+- 2–4 player online co-op over Steam, solo works too
 - Proximity voice chat: near the event horizon your voice slows down and drops in pitch (time dilation)
+- Main story 4–6 hours, then endless mode
 - Made in Godot 4
 
-**Status:** idea and planning. See `docs/ROADMAP.md`.
+**Status:** M0 setup and M1 black hole visuals done. See `docs/ROADMAP.md`.
 
 **Credits:** game direction by Dino (LinuxDino). Built with Claude.
 
