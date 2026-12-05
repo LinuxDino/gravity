@@ -277,7 +277,7 @@ layers = 2
 mesh = SubResource("SphereMesh_ball")
 
 [node name="NameLabel" type="Label3D" parent="Avatar"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
 layers = 2
 billboard = 1
 no_depth_test = true

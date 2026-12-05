@@ -65,6 +65,8 @@ func _ready() -> void:
 	_preview.display_name = Net.local_name()
 	_preview.cosmetics = Profile.encode()
 	_pivot.add_child(_preview)
+	# The turntable shows the outfit; the name tag would sit on the hat.
+	_preview.name_label.visible = false
 	var cam := Camera3D.new()
 	cam.position = Vector3(0, 1.55, 5.2)
 	cam.rotation.x = -0.06
