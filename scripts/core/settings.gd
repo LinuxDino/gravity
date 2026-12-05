@@ -24,6 +24,8 @@ var stick_sensitivity: float = 1.0
 var invert_y: bool = false
 var fov: float = 75.0
 var fullscreen: bool = false
+var reduce_motion: bool = false
+var ui_scale: float = 1.0
 ## action -> {"key": physical keycode, "joy": joypad button} overrides
 var bindings: Dictionary = {}
 
@@ -52,6 +54,8 @@ func apply() -> void:
 		if DisplayServer.window_get_mode() != want:
 			DisplayServer.window_set_mode(want)
 	_apply_bindings()
+	if is_inside_tree():
+		get_tree().root.content_scale_factor = ui_scale
 	changed.emit()
 
 
@@ -121,6 +125,8 @@ func save_settings() -> void:
 	cfg.set_value("video", "quality", quality)
 	cfg.set_value("video", "fov", fov)
 	cfg.set_value("video", "fullscreen", fullscreen)
+	cfg.set_value("video", "reduce_motion", reduce_motion)
+	cfg.set_value("video", "ui_scale", ui_scale)
 	cfg.set_value("audio", "volumes", volumes)
 	cfg.set_value("input", "mouse_sensitivity", mouse_sensitivity)
 	cfg.set_value("input", "stick_sensitivity", stick_sensitivity)
@@ -136,6 +142,8 @@ func load_settings() -> void:
 	quality = int(cfg.get_value("video", "quality", quality))
 	fov = float(cfg.get_value("video", "fov", fov))
 	fullscreen = bool(cfg.get_value("video", "fullscreen", fullscreen))
+	reduce_motion = bool(cfg.get_value("video", "reduce_motion", reduce_motion))
+	ui_scale = float(cfg.get_value("video", "ui_scale", ui_scale))
 	var v: Variant = cfg.get_value("audio", "volumes", volumes)
 	if v is Dictionary:
 		for k: String in v:

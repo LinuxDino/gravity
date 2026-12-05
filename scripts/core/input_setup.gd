@@ -5,6 +5,11 @@ extends Node
 
 const DEADZONE := 0.2
 
+signal device_changed(using_pad: bool)
+
+## True when the last real input came from a controller (drives glyph chips).
+static var using_pad: bool = false
+
 ## action -> list of events
 static func default_bindings() -> Dictionary:
 	return {
@@ -82,3 +87,18 @@ static func _key(keycode: Key) -> InputEventKey:
 
 func _init() -> void:
 	register_actions()
+
+
+func _input(event: InputEvent) -> void:
+	var pad := using_pad
+	if event is InputEventJoypadButton:
+		pad = true
+	elif event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.5:
+		pad = true
+	elif event is InputEventKey or event is InputEventMouseButton:
+		pad = false
+	elif event is InputEventMouseMotion and (event as InputEventMouseMotion).relative.length() > 4.0:
+		pad = false
+	if pad != using_pad:
+		using_pad = pad
+		device_changed.emit(pad)
