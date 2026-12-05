@@ -1,68 +1,249 @@
 class_name WorldHud
 extends CanvasLayer
-## In-game HUD: session info, players + their time dilation and voice pitch,
-## jetpack fuel, center messages, and a pause menu (Invite / Leave).
+## In-game HUD: crosshair, context hints, objective panel (compressor density /
+## black hole mass + time left), crew list, jetpack gauge, messages, pause menu.
 
-var _info: Label
+const ICON_HOLE := preload("res://assets/icons/vortex_lorc.svg")
+const ICON_ROCK := preload("res://assets/icons/rock_lorc.svg")
+const ICON_JET := preload("res://assets/icons/jetpack_lorc.svg")
+const ICON_HELMET := preload("res://assets/icons/astronaut-helmet_delapouite.svg")
+const MSG_SOUND := preload("res://audio/ui/confirmation_002.ogg")
+
+static var menu_open: bool = false
+
+var _crosshair: Crosshair
+var _hint: Label
 var _message: Label
-var _help: Label
+var _message_tween: Tween
+var _obj_icon: TextureRect
+var _obj_title: Label
+var _obj_text: Label
+var _obj_bar: ProgressBar
+var _obj_bar2: ProgressBar
+var _crew: VBoxContainer
+var _jet_bar: ProgressBar
+var _jet_box: Control
 var _pause: PanelContainer
 var _invite_btn: Button
-var _message_time: float = 0.0
-static var menu_open: bool = false
+var _net_label: Label
 
 
 func _ready() -> void:
-	_info = _label(Vector2(16, 12), 16)
-	_help = _label(Vector2(16, 0), 14)
-	_help.anchor_top = 1.0
-	_help.anchor_bottom = 1.0
-	_help.offset_top = -34
-	_help.modulate.a = 0.6
-	_help.text = "Move: left stick / WASD   Look: right stick / mouse   Jump + jetpack: A / Space   Sprint: L3 / Shift   Mute: D-pad down / V   Menu: Start / Esc"
-	_message = _label(Vector2.ZERO, 34)
-	_message.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_message.offset_top = 120
+	menu_open = false
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	_crosshair = Crosshair.new()
+	_crosshair.set_anchors_preset(Control.PRESET_CENTER)
+	root.add_child(_crosshair)
+
+	_hint = Label.new()
+	_hint.theme_type_variation = "HudLabel"
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(_hint)
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_KEEP_WIDTH, 70)
+	_hint.offset_left = -500
+	_hint.offset_right = 500
+
+	_message = Label.new()
+	_message.theme_type_variation = "HeaderLabel"
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_message.add_theme_font_size_override("font_size", 40)
+	_message.add_theme_constant_override("outline_size", 12)
+	root.add_child(_message)
+	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_KEEP_WIDTH, 110)
+	_message.offset_left = -700
+	_message.offset_right = 700
+	_message.modulate.a = 0.0
+
+	_build_objective(root)
+	_build_crew(root)
+	_build_jetpack(root)
 	_build_pause_menu()
 
 
-func _label(pos: Vector2, font_size: int) -> Label:
-	var l := Label.new()
-	l.position = pos
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_constant_override("outline_size", 6)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	add_child(l)
-	return l
+func _build_objective(root: Control) -> void:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(360, 0)
+	root.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 20)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	panel.add_child(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	v.add_child(head)
+	_obj_icon = _icon(ICON_ROCK, 40, Color(1, 0.65, 0.3))
+	head.add_child(_obj_icon)
+	_obj_title = Label.new()
+	_obj_title.theme_type_variation = "HeaderLabel"
+	_obj_title.add_theme_font_size_override("font_size", 26)
+	head.add_child(_obj_title)
+	_obj_text = Label.new()
+	_obj_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_obj_text.custom_minimum_size = Vector2(320, 0)
+	_obj_text.add_theme_font_size_override("font_size", 17)
+	v.add_child(_obj_text)
+	_obj_bar = _bar(v)
+	_obj_bar2 = _bar(v)
+
+
+func _build_crew(root: Control) -> void:
+	_crew = VBoxContainer.new()
+	_crew.add_theme_constant_override("separation", 4)
+	root.add_child(_crew)
+	_crew.position = Vector2(20, 18)
+	_net_label = Label.new()
+	_net_label.theme_type_variation = "HudLabel"
+	_net_label.modulate.a = 0.6
+	_net_label.add_theme_font_size_override("font_size", 14)
+	root.add_child(_net_label)
+	_net_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
+
+
+func _build_jetpack(root: Control) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	root.add_child(h)
+	h.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 28)
+	h.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	h.add_child(_icon(ICON_JET, 28, Color(0.7, 0.9, 1.0)))
+	_jet_bar = _bar(h)
+	_jet_bar.custom_minimum_size = Vector2(220, 18)
+	_jet_box = h
+
+
+func _icon(tex: Texture2D, px: int, tint: Color) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = tex
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.custom_minimum_size = Vector2(px, px)
+	r.modulate = tint
+	return r
+
+
+func _bar(parent: Control) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.custom_minimum_size = Vector2(320, 18)
+	b.show_percentage = false
+	b.max_value = 1.0
+	b.step = 0.001
+	parent.add_child(b)
+	return b
 
 
 func show_message(text: String, seconds: float) -> void:
 	_message.text = text
-	_message_time = seconds
+	if _message_tween:
+		_message_tween.kill()
+	_message.scale = Vector2.ONE * 1.15
+	_message.pivot_offset = _message.size * 0.5
+	_message_tween = create_tween()
+	_message_tween.tween_property(_message, "modulate:a", 1.0, 0.2)
+	_message_tween.parallel().tween_property(_message, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+	_message_tween.tween_interval(seconds)
+	_message_tween.tween_property(_message, "modulate:a", 0.0, 0.6)
+	if DisplayServer.get_name() != "headless":
+		AudioDirector.ui_sound(MSG_SOUND)
 
 
-func _process(delta: float) -> void:
-	_message_time -= delta
-	_message.visible = _message_time > 0.0
-	var lines: Array[String] = [Net.describe()]
-	var local := get_tree().get_first_node_in_group("local_player") as Player
+func _process(_delta: float) -> void:
 	var world := get_parent() as World
-	if world:
-		for p: Player in world.players.get_children():
-			var d := Gravity.time_dilation(get_tree(), p.global_position)
-			var line := "%s%s  time x%.2f" % ["> " if p == local else "  ", p.display_name, d]
-			if p != local:
-				line += "  voice pitch x%.2f" % p.voice.current_pitch
-			if p.talking:
-				line += "  (talking)"
-			lines.append(line)
+	if world == null:
+		return
+	var local := get_tree().get_first_node_in_group("local_player") as Player
+	_update_objective(world)
+	_update_crew(world, local)
+	_net_label.text = Net.describe() + "   ·   Start / Esc: menu"
 	if local:
-		lines.append("Jetpack " + "|".repeat(int(local.jetpack_fuel / local.jetpack_fuel_max * 20.0)))
-		if local.voice.muted:
-			lines.append("MIC MUTED")
-	_info.text = "\n".join(lines)
+		_jet_bar.value = local.jetpack_fuel / local.jetpack_fuel_max
+		_jet_box.modulate.a = 1.0 if local.jetpack_fuel < local.jetpack_fuel_max - 0.01 else 0.35
+		_update_aim(local)
+
+
+func _update_objective(world: World) -> void:
+	var c := world.compressor
+	var hole := world.hole
+	if hole.active:
+		_obj_icon.texture = ICON_HOLE
+		_obj_icon.modulate = Color(0.75, 0.5, 1.0)
+		_obj_title.text = "Keep it fed!"
+		var left := hole.seconds_left()
+		var mood := "Starving!" if left < 30.0 else ("Hungry" if left < 120.0 else "Content")
+		_obj_text.text = "Black hole mass %.2f  ·  horizon %.1f m\n%s - pops in ~%s without food.\nThrow rocks up into it." % [
+			hole.mass, hole.horizon_radius, mood, _fmt_time(left)]
+		_obj_bar.value = clampf(hole.mass / 1.5, 0.0, 1.0)
+		_obj_bar2.visible = true
+		_obj_bar2.value = clampf(left / 300.0, 0.0, 1.0)
+		_obj_bar2.modulate = Color(1, 0.35, 0.3) if left < 30.0 else Color.WHITE
+	elif c.state == Compressor.State.CHARGING:
+		_obj_icon.texture = ICON_ROCK
+		_obj_icon.modulate = Color(1, 0.65, 0.3)
+		_obj_title.text = "Build a black hole"
+		_obj_text.text = "Mine the planet (RT / LMB), carry rocks (hold LT / RMB) and feed the Compressor Core.\nDensity: %d%%  (%.0f / %.0f t)" % [
+			int(c.density() * 100.0), c.mass_fed, c.target_mass]
+		_obj_bar.value = c.density()
+		_obj_bar2.visible = false
+	else:
+		_obj_title.text = "CRITICAL DENSITY"
+		_obj_text.text = "Something is about to go very right."
+		_obj_bar.value = 1.0
+		_obj_bar2.visible = false
+
+
+func _fmt_time(s: float) -> String:
+	if s == INF or s > 5999.0:
+		return "a long time"
+	return "%d:%02d" % [int(s) / 60, int(s) % 60]
+
+
+func _update_crew(world: World, local: Player) -> void:
+	var ps := world.players.get_children()
+	while _crew.get_child_count() < ps.size():
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		row.add_child(_icon(ICON_HELMET, 26, Color.WHITE))
+		var l := Label.new()
+		l.theme_type_variation = "HudLabel"
+		row.add_child(l)
+		_crew.add_child(row)
+	while _crew.get_child_count() > ps.size():
+		var last := _crew.get_child(_crew.get_child_count() - 1)
+		_crew.remove_child(last)
+		last.queue_free()
+	for i in ps.size():
+		var p := ps[i] as Player
+		var row := _crew.get_child(i)
+		(row.get_child(0) as TextureRect).modulate = Player.COLORS[p.slot % Player.COLORS.size()]
+		var text := p.display_name + (" (you)" if p == local else "")
+		if world.hole.active:
+			text += "   time ×%.2f" % Gravity.time_dilation(get_tree(), p.global_position)
+		if p.talking:
+			text += "   (talking)"
+		if p == local and p.voice.muted:
+			text += "   [muted]"
+		(row.get_child(1) as Label).text = text
+
+
+func _update_aim(local: Player) -> void:
+	var tool := local.get_node("Head/MultiTool") as MultiTool
+	var state := tool.aim_state
+	_crosshair.state = state
+	match state:
+		MultiTool.Aim.HOLDING:
+			_hint.text = "RT / LMB  Throw      Release LT / RMB  Drop"
+		MultiTool.Aim.ROCK:
+			_hint.text = "Hold LT / RMB  Grab rock"
+		MultiTool.Aim.TILE:
+			_hint.text = "Hold RT / LMB  Mine"
+		MultiTool.Aim.FOUNDATION:
+			_hint.text = "Snack Corp foundation - unmineable (legally)"
+		_:
+			_hint.text = ""
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -83,34 +264,44 @@ func _set_paused_menu(open: bool) -> void:
 
 func _build_pause_menu() -> void:
 	_pause = PanelContainer.new()
-	_pause.set_anchors_preset(Control.PRESET_CENTER)
-	_pause.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_pause.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_pause.visible = false
 	add_child(_pause)
+	_pause.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	_pause.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_pause.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var v := VBoxContainer.new()
 	v.name = "V"
-	v.custom_minimum_size = Vector2(320, 0)
-	v.add_theme_constant_override("separation", 10)
+	v.custom_minimum_size = Vector2(380, 0)
+	v.add_theme_constant_override("separation", 12)
 	_pause.add_child(v)
 	var title := Label.new()
+	title.theme_type_variation = "HeaderLabel"
 	title.text = "Paused (the universe isn't)"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
 	var resume := Button.new()
 	resume.text = "Resume"
+	resume.custom_minimum_size = Vector2(0, 52)
 	resume.pressed.connect(func() -> void: _set_paused_menu(false))
 	v.add_child(resume)
 	_invite_btn = Button.new()
 	_invite_btn.text = "Invite Steam friends"
+	_invite_btn.custom_minimum_size = Vector2(0, 52)
 	_invite_btn.pressed.connect(Net.invite_friends)
 	v.add_child(_invite_btn)
 	var lan := Label.new()
 	lan.text = "LAN IP: " + ", ".join(_lan_addresses())
+	lan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lan.modulate.a = 0.7
 	v.add_child(lan)
+	var help := Label.new()
+	help.text = "Move: left stick / WASD   Look: right stick / mouse\nJump + jetpack: A / Space   Sprint: L3 / Shift\nMine: RT / LMB   Grab: hold LT / RMB   Throw: RT while holding\nMute mic: D-pad down / V"
+	help.add_theme_font_size_override("font_size", 15)
+	help.modulate.a = 0.8
+	v.add_child(help)
 	var leave := Button.new()
 	leave.text = "Leave to menu"
+	leave.custom_minimum_size = Vector2(0, 52)
 	leave.pressed.connect(func() -> void: Net.end_session("Left."))
 	v.add_child(leave)
 

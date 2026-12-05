@@ -61,5 +61,5 @@ func test_all_scripts_parse() -> void:
 
 
 func test_autoloads_present() -> void:
-	for n in ["Settings", "InputSetup", "Net"]:
+	for n in ["Settings", "InputSetup", "Net", "AudioDirector"]:
 		assert_true(tree.root.has_node(n), n)

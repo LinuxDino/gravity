@@ -6,6 +6,8 @@ extends Node3D
 ## The owner sends requests to the host (World.request_*); everyone draws beams
 ## from the synced player state (mining, beam_end, held_rock_name).
 
+enum Aim { NONE, TILE, FOUNDATION, ROCK, HOLDING }
+
 const MINE_SOUND := preload("res://audio/sfx/kenney/engineCircular_000.ogg")
 const GRAB_SOUND := preload("res://audio/sfx/kenney/forceField_000.ogg")
 
@@ -15,6 +17,8 @@ var _send_t: float = 0.0
 var _accum: float = 0.0
 var _tile: int = -1
 var _grab_cooldown: float = 0.0
+## What the crosshair is on (local player only, for the HUD).
+var aim_state: int = Aim.NONE
 
 @onready var viewmodel: Node3D = $Viewmodel
 @onready var muzzle: Marker3D = $Viewmodel/Muzzle
@@ -75,6 +79,7 @@ func _local_input(delta: float) -> void:
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 	var primary := Input.is_action_pressed("tool_primary")
 	var secondary := Input.is_action_pressed("tool_secondary")
+	aim_state = _classify(hit, from, dir)
 
 	if player.held_rock_name != "":
 		player.mining = false
@@ -110,6 +115,18 @@ func _local_input(delta: float) -> void:
 	else:
 		player.mining = false
 		_flush_mining()
+
+
+func _classify(hit: Dictionary, from: Vector3, dir: Vector3) -> int:
+	if player.held_rock_name != "":
+		return Aim.HOLDING
+	var collider: Object = hit.get("collider")
+	if collider is Planet and from.distance_to(hit["position"]) <= Balance.MINE_RANGE:
+		var tile := (collider as Planet).tile_from_shape(int(hit["shape"]))
+		return Aim.FOUNDATION if (collider as Planet).is_foundation(tile) else Aim.TILE
+	if _rock_in_aim(hit, from, dir):
+		return Aim.ROCK
+	return Aim.NONE
 
 
 func _flush_mining() -> void:

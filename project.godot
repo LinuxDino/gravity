@@ -24,6 +24,7 @@ driver/enable_input=true
 Settings="*res://scripts/core/settings.gd"
 InputSetup="*res://scripts/core/input_setup.gd"
 Net="*res://scripts/net/net.gd"
+AudioDirector="*res://scripts/core/audio_director.gd"
 
 [debug]
 
@@ -42,6 +43,10 @@ window/size/window_height_override=720
 [editor_plugins]
 
 enabled=PackedStringArray()
+
+[gui]
+
+theme/custom="res://ui/theme.tres"
 
 [input_devices]
 

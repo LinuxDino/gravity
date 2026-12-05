@@ -83,6 +83,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _apply() -> void:
+	if not is_inside_tree():
+		return
 	var center := target.global_position if target and target.is_inside_tree() else Vector3.ZERO
 	var b := Basis.from_euler(Vector3(_pitch, _yaw, 0.0))
 	global_position = center

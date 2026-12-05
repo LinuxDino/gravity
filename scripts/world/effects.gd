@@ -4,12 +4,13 @@ extends Node3D
 ## an RPC from the host so everyone hears it.
 
 const SOUNDS := {
-	"break": preload("res://audio/sfx/break.wav"),
+	"break": preload("res://audio/sfx/kenney/explosionCrunch_000.ogg"),
 	"throw": preload("res://audio/sfx/throw.wav"),
-	"crunch": preload("res://audio/sfx/crunch.wav"),
-	"gulp": preload("res://audio/sfx/gulp.wav"),
+	"crunch": preload("res://audio/sfx/kenney/impactMetal_000.ogg"),
+	"gulp": preload("res://audio/sfx/kenney/slime_000.ogg"),
 	"rumble": preload("res://audio/sfx/rumble.wav"),
 	"collapse": preload("res://audio/sfx/collapse.wav"),
+	"boom": preload("res://audio/sfx/kenney/lowFrequency_explosion_000.ogg"),
 	"pop": preload("res://audio/sfx/pop.wav"),
 }
 const VOLUME := {"collapse": 6.0, "pop": 4.0, "rumble": 4.0, "gulp": 0.0, "break": -2.0}

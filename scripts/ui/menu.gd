@@ -1,5 +1,8 @@
 extends Control
-## Main menu. Controller-navigable (focus starts on the first button).
+## Main menu. The live black hole showcase renders behind it.
+## Controller-navigable (focus starts on the first enabled button).
+
+const SHOWCASE := preload("res://scenes/black_hole_showcase.tscn")
 
 var _status: Label
 var _ip: LineEdit
@@ -8,71 +11,123 @@ var _ip: LineEdit
 func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var bg := ColorRect.new()
-	bg.color = Color(0.02, 0.01, 0.04)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
-	var v := VBoxContainer.new()
-	v.set_anchors_preset(Control.PRESET_CENTER)
-	v.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	v.grow_vertical = Control.GROW_DIRECTION_BOTH
-	v.custom_minimum_size = Vector2(420, 0)
-	v.add_theme_constant_override("separation", 12)
-	add_child(v)
+	AudioDirector.play_music("menu")
+	_build_background()
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 64)
+	margin.add_theme_constant_override("margin_top", 36)
+	margin.add_theme_constant_override("margin_bottom", 24)
+	add_child(margin)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	col.add_theme_constant_override("separation", 14)
+	margin.add_child(col)
 
 	var title := Label.new()
-	title.text = "SINGULARITY SNACKS"
-	title.add_theme_font_size_override("font_size", 48)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(title)
+	title.theme_type_variation = "TitleLabel"
+	title.text = "SINGULARITY\nSNACKS"
+	col.add_child(title)
 	var sub := Label.new()
-	sub.text = "Feed the void. Together.   (M2 co-op test)"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.modulate.a = 0.6
-	v.add_child(sub)
+	sub.text = "Feed the void. Together."
+	sub.add_theme_font_size_override("font_size", 24)
+	col.add_child(sub)
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 4)
+	col.add_child(spacer)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(440, 0)
+	col.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	panel.add_child(v)
 
 	var host_steam := _button(v, "Host co-op (Steam)", func() -> void:
 		Net.prepare_steam_host()
 		Net.go_to_world())
 	host_steam.disabled = not Net.steam_ok
-	if not Net.steam_ok:
-		host_steam.text += "  - Steam not running"
-	_button(v, "Play solo", func() -> void:
+	var solo := _button(v, "Play solo", func() -> void:
 		Net.prepare_solo()
 		Net.go_to_world())
 	_button(v, "Host LAN", func() -> void:
 		Net.prepare_enet_host()
 		Net.go_to_world())
 	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
 	_ip = LineEdit.new()
 	_ip.text = "127.0.0.1"
+	_ip.custom_minimum_size = Vector2(0, 52)
 	_ip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_ip)
 	_button(row, "Join LAN", func() -> void:
 		Net.prepare_enet_join(_ip.text.strip_edges())
 		Net.go_to_world())
-	_button(v, "Black hole showcase (M1)", func() -> void:
-		get_tree().change_scene_to_file("res://scenes/black_hole_showcase.tscn"))
 	_button(v, "Quit", func() -> void: get_tree().quit())
 
 	_status = Label.new()
-	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status.modulate = Color(1, 0.7, 0.5)
-	v.add_child(_status)
-	_status.text = "Steam: " + ("ready as " + Net.local_name() if Net.steam_ok else "not running (LAN and solo still work)")
+	_status.modulate = Color(1, 0.8, 0.6)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.custom_minimum_size = Vector2(440, 0)
+	col.add_child(_status)
+	_status.text = ("Steam: signed in as " + Net.local_name()) if Net.steam_ok else "Steam isn't running. LAN and solo still work."
 	Net.session_ended.connect(func(reason: String) -> void:
 		if is_instance_valid(_status) and reason != "":
 			_status.text = reason)
-	(v.get_child(2) as Button).grab_focus()
-	if host_steam.disabled:
-		(v.get_child(3) as Button).grab_focus()
+
+	var credits := Label.new()
+	credits.text = "A Snack Corp production.  Game direction: Dino.  See CREDITS.md."
+	credits.modulate.a = 0.5
+	credits.add_theme_font_size_override("font_size", 14)
+	add_child(credits)
+	credits.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+
+	(host_steam if not host_steam.disabled else solo).grab_focus.call_deferred()
+
+
+func _build_background() -> void:
+	var svc := SubViewportContainer.new()
+	svc.stretch = true
+	svc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(svc)
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	svc.add_child(vp)
+	var bg := SHOWCASE.instantiate()
+	bg.set_script(null) # no showcase input/HUD handling in the menu
+	vp.add_child(bg)
+	(bg.get_node("HUD") as CanvasLayer).visible = false
+	var rig := bg.get_node("CameraRig")
+	rig.set("auto_orbit", true)
+	rig.set("idle_resume_time", 0.0)
+	rig.call_deferred("set_view", 2.4, -0.18, 62.0)
+	# Shift the hole to the right side of the screen.
+	var cam := bg.get_node("CameraRig/Camera3D") as Camera3D
+	cam.h_offset = -16.0
+	var shade := ColorRect.new()
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.material = _left_gradient()
+	add_child(shade)
+
+
+func _left_gradient() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = "shader_type canvas_item;\nvoid fragment(){ COLOR = vec4(0.0, 0.0, 0.02, 0.75 * (1.0 - smoothstep(0.15, 0.6, UV.x))); }"
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	return m
 
 
 func _button(parent: Control, text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, 44)
+	b.custom_minimum_size = Vector2(0, 56)
 	b.pressed.connect(action)
 	parent.add_child(b)
 	return b

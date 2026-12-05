@@ -26,6 +26,7 @@ var _smoke_tick: float = 1.0
 
 func _ready() -> void:
 	add_to_group("world")
+	AudioDirector.play_music("planet")
 	spawner.spawn_function = _spawn_player
 	rock_spawner.spawn_function = _spawn_rock
 	Net.session_started.connect(_on_session_started)
@@ -50,6 +51,17 @@ func _on_session_started() -> void:
 		for id in multiplayer.get_peers():
 			_on_peer_connected(id)
 		_update_target_mass()
+		if "--dev-hole" in OS.get_cmdline_user_args():
+			_dev_hole.call_deferred()
+
+
+## Dev/screenshot shortcut: skip to the black hole with some rocks around.
+func _dev_hole() -> void:
+	_activate_hole.rpc(compressor.intake_point() + compressor.global_basis.y * Balance.HOLE_HOVER_HEIGHT, 0.6)
+	compressor.state = Compressor.State.DONE
+	for i in 4:
+		var dir := Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)).normalized()
+		_on_tile_broken(0, i % 3, planet.surface_point(dir, 2.0), dir)
 
 
 # --- Players ----------------------------------------------------------------
@@ -300,6 +312,7 @@ func _activate_hole(pos: Vector3, start_mass: float) -> void:
 	hole.active = true
 	hole.flash(3.0)
 	effects.play_at("collapse", pos)
+	effects.play_at("boom", pos)
 	hud.show_message("YOU MADE A BLACK HOLE!\nIt's tiny and it's starving. Feed it!", 5.0)
 
 
