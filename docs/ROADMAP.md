@@ -36,12 +36,12 @@ The vision changed on 2026-12-05 (planet start, first person, Dyson sphere). See
 - [x] UI pass: Kenney theme, fonts, HUD objective panel, crosshair, menu with live black hole
 - **Gate:** the first 30 minutes (Acts 0–1) are fun solo, more fun with a friend.
 
-## M4 — Eat the Planet (Act 2)
-- [ ] Resources by layer, inventory, simple building
-- [ ] Automation tier 1: miners, conveyors, ray guns / launch beams, launch rails
-- [ ] The planet visibly shrinks and breaks apart
-- [ ] Hole stability: starving, popping, rebuilding
-- [ ] Save/load
+## M4 — Eat the Planet (Act 2) — built, waiting for playtest
+- [x] Resources by layer (rock / metal / crystal), shared team inventory, pocket rocks (Y / E)
+- [x] Build mode (ghost preview, build bar) + automation tier 1: Auto-Miner (self-digging shaft), Rock Magnet (instead of conveyors: easier on a sphere and co-op friendly), Snack Cannon (launcher)
+- [x] The planet visibly gets eaten: tidal stripping that grows with the hole, planetquake at 30%, goal at 60%, gravity weakens
+- [x] Hole stability: evaporation, starving, popping, rebuilding; growth diminishes with size; mass cap while over the planet
+- [x] Save/load (JSON), autosave, "Continue saved planet"
 - **Gate:** eating a whole planet with friends feels great.
 
 ## M5 — Liftoff (Act 3)
