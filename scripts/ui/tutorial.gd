@@ -3,14 +3,19 @@ extends RefCounted
 ## First-time hints for Acts 0-1. Each step shows until its condition is met.
 ## Progress is per local profile (Profile.tutorial_step).
 
+## "action" is shown as a glyph chip for the active device.
 const STEPS: Array[Dictionary] = [
-	{"text": "Look around (right stick / mouse) and walk (left stick / WASD).", "done": "moved"},
-	{"text": "Aim at the ground and hold RT / LMB to mine a tile.", "done": "mined"},
-	{"text": "Hold LT / RMB on a rock to grab it.", "done": "grabbed"},
-	{"text": "Carry it to the Compressor Core (big ring) and throw it in with RT / LMB.", "done": "fed"},
-	{"text": "Keep feeding until the core collapses. Tip: press Y / E on a rock to pocket it for building.", "done": "hole"},
-	{"text": "Throw rocks UP into the black hole so it doesn't evaporate. Build machines with D-pad up / Tab.", "done": "built"},
+	{"action": "move_forward", "text": "Walk around and look at your new planet.", "done": "moved"},
+	{"action": "tool_primary", "text": "Hold to drill into the ground.", "done": "mined"},
+	{"action": "tool_secondary", "text": "Hold on a rock to grab it.", "done": "grabbed"},
+	{"action": "tool_primary", "text": "Throw it into the Compressor Core (the big ring).", "done": "fed"},
+	{"action": "interact", "text": "Pocket rocks for building. Keep feeding until the core collapses.", "done": "hole"},
+	{"action": "build_menu", "text": "Build machines. Fling rocks up so the hole doesn't evaporate.", "done": "built"},
 ]
+
+
+static func current_action(step: int) -> String:
+	return STEPS[step]["action"] if step < STEPS.size() else ""
 
 
 static func current_text(step: int) -> String:

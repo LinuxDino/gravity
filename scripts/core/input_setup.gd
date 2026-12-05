@@ -8,7 +8,7 @@ const DEADZONE := 0.2
 signal device_changed(using_pad: bool)
 
 ## True when the last real input came from a controller (drives glyph chips).
-static var using_pad: bool = false
+var using_pad: bool = false
 
 ## action -> list of events
 static func default_bindings() -> Dictionary:
