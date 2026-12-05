@@ -23,6 +23,8 @@ static func default_bindings() -> Dictionary:
 		"build_prev": [_button(JOY_BUTTON_LEFT_SHOULDER), _key(KEY_BRACKETLEFT), _wheel(MOUSE_BUTTON_WHEEL_UP)],
 		"interact": [_button(JOY_BUTTON_Y), _key(KEY_E)],
 		"pause": [_button(JOY_BUTTON_START), _key(KEY_ESCAPE)],
+		"emote_wave": [_button(JOY_BUTTON_DPAD_LEFT), _key(KEY_G)],
+		"emote_dance": [_button(JOY_BUTTON_DPAD_RIGHT), _key(KEY_H)],
 		"voice_mute": [_button(JOY_BUTTON_DPAD_DOWN), _key(KEY_V)],
 		# Look (mouse look is handled separately)
 		"look_left": [_axis(JOY_AXIS_RIGHT_X, -1.0), _key(KEY_LEFT)],

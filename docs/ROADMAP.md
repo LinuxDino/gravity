@@ -44,12 +44,12 @@ The vision changed on 2026-12-05 (planet start, first person, Dyson sphere). See
 - [x] Save/load (JSON), autosave, "Continue saved planet"
 - **Gate:** eating a whole planet with friends feels great.
 
-## M5 — Liftoff (Act 3)
-- [ ] Manufacturing chain (plates, circuits, thrusters)
-- [ ] Build the first ship, fly it in co-op
-- [ ] Asteroids and moons: tractor beam, tow, throw, multi-player towing
-- [ ] Ship and tool upgrades
-- [ ] Avatar customizer v1 (colors, helmets, hats, emotes)
+## M5 — Liftoff (Act 3) — built, waiting for playtest
+- [x] Manufacturing chain: Fabricator crafts plates, circuits, thrusters (whatever the ship still needs)
+- [x] Launch Pad assembles the goofy JUNK-01 in stages; fly it in co-op (pilot + 3 passengers, authority hand-off, stabiliser)
+- [x] Asteroid belt (orbiting physics bodies) and a heavy moon: ship tractor beam, tow, fling, co-op pulling power
+- [x] Team upgrades (mining, jetpack, ship thrusters, tractor) from the pause menu
+- [x] Avatar customizer v1: suit color, visor tint, helmet shape, 5 silly hats, wave + dance emotes (synced)
 
 ## M6 — Dyson Sphere (Act 4)
 - [ ] Energy system (solar → accretion collectors → Dyson)

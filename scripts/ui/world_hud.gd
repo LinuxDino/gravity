@@ -44,6 +44,8 @@ var _pause: PanelContainer
 var _invite_btn: Button
 var _net_label: Label
 var _res_labels: Dictionary = {}
+var _upg_panel: PanelContainer
+var _upg_rows: Dictionary = {}
 var _build_bar: HBoxContainer
 var _build_cards: Array[PanelContainer] = []
 
@@ -84,6 +86,7 @@ func _ready() -> void:
 	_build_jetpack(root)
 	_build_build_bar(root)
 	_build_pause_menu()
+	_build_upgrades_panel()
 
 
 func _build_objective(root: Control) -> void:
@@ -275,6 +278,7 @@ func _process(_delta: float) -> void:
 		_jet_box.modulate.a = 1.0 if local.jetpack_fuel < local.jetpack_fuel_max - 0.01 else 0.35
 		_update_aim(local)
 	_update_build_bar(world, local)
+	_update_upgrades_panel(world)
 
 
 func _update_objective(world: World) -> void:
@@ -378,7 +382,11 @@ func _update_aim(local: Player) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
-		_set_paused_menu(not _pause.visible)
+		if _upg_panel.visible:
+			_upg_panel.visible = false
+			_set_paused_menu(false)
+		else:
+			_set_paused_menu(not _pause.visible)
 		get_viewport().set_input_as_handled()
 
 
@@ -414,6 +422,14 @@ func _build_pause_menu() -> void:
 	resume.custom_minimum_size = Vector2(0, 52)
 	resume.pressed.connect(func() -> void: _set_paused_menu(false))
 	v.add_child(resume)
+	var upg := Button.new()
+	upg.text = "Upgrades"
+	upg.custom_minimum_size = Vector2(0, 52)
+	upg.pressed.connect(func() -> void:
+		_pause.visible = false
+		_upg_panel.visible = true
+		(_upg_rows[Upgrades.KEYS[0]]["button"] as Button).grab_focus())
+	v.add_child(upg)
 	_invite_btn = Button.new()
 	_invite_btn.text = "Invite Steam friends"
 	_invite_btn.custom_minimum_size = Vector2(0, 52)
@@ -425,7 +441,7 @@ func _build_pause_menu() -> void:
 	lan.modulate.a = 0.7
 	v.add_child(lan)
 	var help := Label.new()
-	help.text = "Move: left stick / WASD   Look: right stick / mouse\nJump + jetpack: A / Space   Sprint: L3 / Shift\nMine: RT / LMB   Grab: hold LT / RMB   Throw: RT while holding\nMute mic: D-pad down / V"
+	help.text = "Move: left stick / WASD   Look: right stick / mouse\nJump + jetpack: A / Space   Sprint: L3 / Shift\nMine: RT / LMB   Grab: hold LT / RMB   Throw: RT while holding\nPocket rock / board ship: Y / E   Build: D-pad up / Tab\nWave: D-pad left / G   Dance: D-pad right / H   Mute mic: D-pad down / V"
 	help.add_theme_font_size_override("font_size", 15)
 	help.modulate.a = 0.8
 	v.add_child(help)
@@ -434,6 +450,64 @@ func _build_pause_menu() -> void:
 	leave.custom_minimum_size = Vector2(0, 52)
 	leave.pressed.connect(func() -> void: Net.end_session("Left."))
 	v.add_child(leave)
+
+
+func _build_upgrades_panel() -> void:
+	_upg_panel = PanelContainer.new()
+	_upg_panel.visible = false
+	add_child(_upg_panel)
+	_upg_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	_upg_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_upg_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	v.custom_minimum_size = Vector2(620, 0)
+	_upg_panel.add_child(v)
+	var title := Label.new()
+	title.theme_type_variation = "HeaderLabel"
+	title.text = "Snack Corp Upgrade Catalog"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	for k: String in Upgrades.KEYS:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var info := Label.new()
+		info.custom_minimum_size = Vector2(400, 0)
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(info)
+		var b := Button.new()
+		b.text = "Buy"
+		b.custom_minimum_size = Vector2(150, 50)
+		b.pressed.connect(func() -> void:
+			var w := get_parent() as World
+			w.request_upgrade.rpc_id(1, k))
+		row.add_child(b)
+		v.add_child(row)
+		_upg_rows[k] = {"label": info, "button": b}
+	var back := Button.new()
+	back.text = "Back"
+	back.custom_minimum_size = Vector2(0, 50)
+	back.pressed.connect(func() -> void:
+		_upg_panel.visible = false
+		_set_paused_menu(true))
+	v.add_child(back)
+
+
+func _update_upgrades_panel(world: World) -> void:
+	if not _upg_panel.visible:
+		return
+	for k: String in Upgrades.KEYS:
+		var info: Dictionary = Upgrades.INFO[k]
+		var lvl := world.upgrades.level(k)
+		var c := world.upgrades.cost(k)
+		var parts: Array[String] = []
+		for r: String in c:
+			parts.append("%d %s" % [c[r], r])
+		var row: Dictionary = _upg_rows[k]
+		(row["label"] as Label).text = "%s  (level %d/%d)\n%s  Cost: %s" % [info["name"], lvl, Upgrades.MAX_LEVEL, info["desc"], ", ".join(parts)]
+		var b := row["button"] as Button
+		b.disabled = lvl >= Upgrades.MAX_LEVEL or not world.inventory.can_afford(c)
+		b.text = "MAXED" if lvl >= Upgrades.MAX_LEVEL else "Buy"
 
 
 func _lan_addresses() -> PackedStringArray:

@@ -95,7 +95,9 @@ func _physics_process(delta: float) -> void:
 	if flying:
 		var mv := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		var lift := Input.get_action_strength("jump") - Input.get_action_strength("descend")
-		var power := thrust * (boost_mult if Input.is_action_pressed("sprint") else 1.0)
+		var w := get_tree().get_first_node_in_group("world") as World
+		var up_f := w.upgrades.factor("ship_thrust") if w else 1.0
+		var power := thrust * up_f * (boost_mult if Input.is_action_pressed("sprint") else 1.0)
 		var b := global_basis
 		var dir := b.x * mv.x + b.z * mv.y + b.y * lift
 		if dir.length() > 0.05:
@@ -114,8 +116,10 @@ func _physics_process(delta: float) -> void:
 		apply_central_force(-g * mass)
 		linear_velocity = linear_velocity.lerp(Vector3.ZERO, clampf(delta * 2.0, 0.0, 1.0))
 	_auto_level(delta, g)
-	if linear_velocity.length() > max_speed:
-		linear_velocity = linear_velocity.limit_length(max_speed)
+	var wv := get_tree().get_first_node_in_group("world") as World
+	var top := max_speed * (wv.upgrades.factor("ship_thrust") if wv else 1.0)
+	if linear_velocity.length() > top:
+		linear_velocity = linear_velocity.limit_length(top)
 	_set_thrusting(thrusting)
 
 

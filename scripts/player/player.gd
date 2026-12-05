@@ -22,6 +22,14 @@ const AVATAR_LAYER := 2
 @export var mining: bool = false
 @export var beam_end: Vector3 = Vector3.ZERO
 @export var jetting: bool = false
+## JSON of the owner's cosmetics (Profile), synced so everyone sees the hat.
+@export var cosmetics: String = "":
+	set(v):
+		cosmetics = v
+		if is_node_ready():
+			_apply_color()
+## 0 none, 1 wave, 2 dance (synced).
+@export var emote: int = 0
 ## Being stretched into spaghetti (synced so friends can laugh).
 @export var spaghetti: bool = false
 ## Name of the rock this player carries ("" = none). Set by the host.
@@ -46,6 +54,7 @@ var _shake: float = 0.0
 var _spaghetti_t: float = 0.0
 var _spaghetti_dir: Vector3 = Vector3.UP
 var _flame: GPUParticles3D
+var _emote_t: float = 0.0
 var build: BuildController
 ## Ship we're sitting in (null = on foot) and seat index (0 = pilot).
 var vehicle: Ship = null
@@ -77,6 +86,7 @@ func _ready() -> void:
 	if is_local():
 		add_to_group("local_player")
 		display_name = Net.local_name()
+		cosmetics = Profile.encode()
 		camera.current = true
 		camera.cull_mask &= ~(1 << (AVATAR_LAYER - 1)) # don't see your own avatar
 		if DisplayServer.get_name() != "headless":
@@ -90,19 +100,9 @@ func is_local() -> bool:
 
 
 func _apply_color() -> void:
-	var c := COLORS[slot % COLORS.size()]
-	for path in ["Body", "ArmL", "ArmR", "Helmet/Antenna/Ball", "Backpack"]:
-		var mi := avatar.get_node(path) as MeshInstance3D
-		var mat := (mi.get_active_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
-		mat.albedo_color = c if path != "Backpack" else c.darkened(0.35)
-		if path == "Helmet/Antenna/Ball":
-			mat.emission_enabled = true
-			mat.emission = c
-			mat.emission_energy_multiplier = 2.0
-		mi.material_override = mat
+	var parsed: Variant = JSON.parse_string(cosmetics) if cosmetics != "" else {}
+	var c := AvatarStyle.apply(avatar, parsed if parsed is Dictionary else {}, slot)
 	name_label.modulate = c.lightened(0.3)
-	# Own visor material, so talking only lights up this player's visor.
-	visor.material_override = (visor.get_active_material(0) as StandardMaterial3D).duplicate()
 
 
 func _process(delta: float) -> void:
@@ -118,6 +118,7 @@ func _process(delta: float) -> void:
 	head.rotation.x = look_pitch
 	if _flame:
 		_flame.emitting = jetting
+	_update_emote(delta)
 	# Spaghettification: stretch toward the hole.
 	var stretch := 1.0
 	if spaghetti:
@@ -153,6 +154,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		_look(Vector2(mm.relative.x, mm.relative.y) * mouse_sensitivity)
 	elif event.is_action_pressed("voice_mute"):
 		voice.muted = not voice.muted
+	elif event.is_action_pressed("emote_wave"):
+		_start_emote(1)
+	elif event.is_action_pressed("emote_dance"):
+		_start_emote(2)
+
+
+func _start_emote(which: int) -> void:
+	emote = which
+	_emote_t = 0.0
 
 
 func add_shake(amount: float) -> void:
@@ -213,6 +223,26 @@ func exit_vehicle(at: Vector3) -> void:
 	velocity = Vector3.ZERO
 
 
+func _update_emote(delta: float) -> void:
+	var arm := avatar.get_node("ArmR") as Node3D
+	var prop := avatar.get_node_or_null("Helmet/Hat/Propeller") as Node3D
+	if prop:
+		prop.rotate_object_local(Vector3.UP, delta * (25.0 if jetting or emote == 2 else 3.0))
+	if emote == 0:
+		arm.rotation.z = lerpf(arm.rotation.z, -0.35, delta * 8.0)
+		avatar.rotation.y = lerpf(avatar.rotation.y, 0.0, delta * 8.0)
+		return
+	_emote_t += delta
+	if emote == 1:
+		arm.rotation.z = -2.6 + sin(_emote_t * 12.0) * 0.5
+	elif emote == 2:
+		avatar.rotation.y = _emote_t * 9.0
+		avatar.position.y = absf(sin(_emote_t * 10.0)) * 0.25
+	if _emote_t > 2.2 and is_local():
+		emote = 0
+		avatar.position.y = 0.0
+
+
 func aim_direction() -> Vector3:
 	return -head.global_basis.z.normalized()
 
@@ -236,6 +266,9 @@ func _physics_process(delta: float) -> void:
 			return
 	if not is_local():
 		return
+	var w := get_tree().get_first_node_in_group("world") as World
+	if w:
+		jetpack_fuel_max = 3.0 * w.upgrades.factor("jetpack")
 	var g := Gravity.at(get_tree(), global_position)
 	time_dilation = Gravity.time_dilation(get_tree(), global_position)
 	if g.length() > 0.01:

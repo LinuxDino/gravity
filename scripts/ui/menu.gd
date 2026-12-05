@@ -75,6 +75,21 @@ func _ready() -> void:
 	_button(row, "Join LAN", func() -> void:
 		Net.prepare_enet_join(_ip.text.strip_edges())
 		Net.go_to_world())
+	var open_custom := func() -> void:
+		margin.visible = false
+		var c := Customizer.new()
+		add_child(c)
+		c.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+		c.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		c.grow_vertical = Control.GROW_DIRECTION_BOTH
+		c.closed.connect(func() -> void:
+			c.queue_free()
+			margin.visible = true
+			solo.grab_focus())
+		c.focus_first.call_deferred()
+	if "--dev-customizer" in OS.get_cmdline_user_args():
+		open_custom.call_deferred()
+	_button(v, "Customize astronaut", open_custom)
 	_button(v, "Quit", func() -> void: get_tree().quit())
 
 	_status = Label.new()

@@ -125,7 +125,7 @@ func _local_input(delta: float) -> void:
 			if tile != _tile:
 				_flush_mining()
 				_tile = tile
-			_accum += delta * Balance.MINE_DPS
+			_accum += delta * Balance.MINE_DPS * world().upgrades.factor("mining")
 			_send_t -= delta
 			if _send_t <= 0.0:
 				_flush_mining()

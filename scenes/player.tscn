@@ -146,6 +146,12 @@ properties/7/replication_mode = 2
 properties/8/path = NodePath(".:spaghetti")
 properties/8/spawn = true
 properties/8/replication_mode = 2
+properties/9/path = NodePath(".:cosmetics")
+properties/9/spawn = true
+properties/9/replication_mode = 2
+properties/10/path = NodePath(".:emote")
+properties/10/spawn = true
+properties/10/replication_mode = 2
 
 [node name="Player" type="CharacterBody3D"]
 floor_max_angle = 0.9

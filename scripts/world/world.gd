@@ -22,6 +22,7 @@ const SHIP_SCENE: PackedScene = preload("res://scenes/ship.tscn")
 @onready var hud: WorldHud = $HUD
 @onready var effects: Effects = $Effects
 @onready var inventory: Inventory = $Inventory
+@onready var upgrades: Upgrades = $Upgrades
 
 var _slots: Dictionary = {} # peer id -> slot
 var _held: Dictionary = {}  # peer id -> Rock
@@ -156,6 +157,8 @@ func save_data() -> Dictionary:
 		"compressor": {"mass_fed": compressor.mass_fed, "target_mass": compressor.target_mass, "state": compressor.state},
 		"hole": {"active": hole.active, "mass": hole.mass, "position": SaveGame.vec_to_array(hole.global_position)},
 		"inventory": inventory.to_dict(),
+		"upgrades": upgrades.to_dict(),
+		"ship": SaveGame.vec_to_array(ships.get_child(0).global_position) if ships.get_child_count() > 0 else [],
 		"buildings": bs,
 		"milestones": {"quake": quake_done, "planet_goal": planet_goal_done},
 	}
@@ -179,6 +182,13 @@ func load_game(d: Dictionary) -> void:
 	var st := int(c.get("state", Compressor.State.CHARGING))
 	compressor.state = Compressor.State.DONE if st == Compressor.State.COLLAPSING else st
 	inventory.from_dict(d.get("inventory", {}))
+	upgrades.from_dict(d.get("upgrades", {}))
+	var ship_pos: Array = d.get("ship", [])
+	if ship_pos.size() == 3:
+		var at := SaveGame.array_to_vec(ship_pos)
+		var up := at.normalized()
+		var side := up.cross(Vector3.FORWARD).normalized()
+		spawn_ship(Transform3D(Basis(side, up, side.cross(up)), at))
 	var m: Dictionary = d.get("milestones", {})
 	quake_done = bool(m.get("quake", false))
 	planet_goal_done = bool(m.get("planet_goal", false))
@@ -376,6 +386,21 @@ func _set_holding(peer: int, rock_name: String) -> void:
 		p.held_rock_name = rock_name
 		if rock_name != "":
 			effects.play_at("grab", p.global_position)
+
+
+# --- Upgrades -------------------------------------------------------------------
+
+@rpc("any_peer", "call_local", "reliable")
+func request_upgrade(key: String) -> void:
+	if not multiplayer.is_server() or not key in Upgrades.KEYS:
+		return
+	if upgrades.level(key) >= Upgrades.MAX_LEVEL or not inventory.spend(upgrades.cost(key)):
+		var p := player_by_peer(_sender())
+		if p:
+			effects.play_at.rpc("deny", p.global_position)
+		return
+	upgrades.set(key, upgrades.level(key) + 1)
+	effects.play_at.rpc("build", compressor.global_position)
 
 
 # --- Buildings ----------------------------------------------------------------
@@ -701,11 +726,11 @@ func _update_held(_delta: float) -> void:
 		if r.holder != id:
 			continue # helpers add power; the main holder steers
 		var ship := ship_of(id)
-		var power := Balance.TOOL_POWER
+		var power := Balance.TOOL_POWER * upgrades.factor("tractor")
 		var target := p.head.global_position + p.aim_direction() * Balance.HOLD_DISTANCE
 		if ship and is_pilot(id):
 			target = ship.hold_point(Balance.SHIP_HOLD_DISTANCE + r.size)
-			power = Balance.SHIP_POWER
+			power = Balance.SHIP_POWER * upgrades.factor("tractor")
 		# Heavy things follow slowly: grab them together (or use the ship).
 		var helpers: Array = r.get_meta("helpers", [])
 		for h: int in helpers:

@@ -96,3 +96,31 @@ func test_asteroid_belt_orbits_and_moon_needs_teamwork() -> void:
 			moon = n
 	assert_true(moon != null and moon.rock_mass >= 500.0, "a heavy moon")
 	Net.end_session()
+
+
+func test_upgrades_cost_and_level() -> void:
+	var w: World = await _world()
+	var lvl := w.upgrades.level("mining")
+	var metal := w.inventory.metal
+	w.request_upgrade("mining")
+	await _frames(2)
+	assert_eq(w.upgrades.level("mining"), lvl + 1, "leveled")
+	assert_true(w.inventory.metal < metal, "paid")
+	assert_true(w.upgrades.factor("mining") > 1.0, "faster mining")
+	w.inventory.from_dict({})
+	w.request_upgrade("mining")
+	await _frames(2)
+	assert_eq(w.upgrades.level("mining"), lvl + 1, "can't buy when broke")
+	Net.end_session()
+
+
+func test_cosmetics_apply_hat() -> void:
+	var p := (load("res://scenes/player.tscn") as PackedScene).instantiate() as Player
+	p.peer_id = 4242
+	p.cosmetics = JSON.stringify({"color": 2, "visor": 1, "helmet": 1, "hat": 4})
+	tree.root.add_child(p)
+	_spawned.append(p)
+	await _frames(1)
+	assert_true(p.get_node_or_null("Avatar/Helmet/Hat") != null, "has a hat (crown)")
+	p.cosmetics = JSON.stringify({"hat": 0})
+	assert_true(p.get_node_or_null("Avatar/Helmet/Hat") == null, "hat removed")
