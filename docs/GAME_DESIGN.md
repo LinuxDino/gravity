@@ -92,6 +92,16 @@ Each step changes the hole's size, disk brightness, lensing strength and the mus
 - D-pad: build menu, ping
 - Keyboard + mouse: WASD, mouse look, LMB/RMB tools, E interact, Tab build menu.
 
+## Tone and humor
+- **A bit silly.** The universe is pretty and the physics is real, but the people in it are goofy. Silly snack names, the hole reacting to what it eats, funny deaths (spaghettification, getting yeeted into orbit), playful UI text.
+- Not a joke game: the black hole itself stays beautiful and a bit scary.
+
+## Avatars and customizer
+- Funny, chunky, readable characters in space suits, like the goofy co-op crews in Moon Sweepers or Gamble With Your Friends (our own designs, procedural, no copied art).
+- Big expressive helmets/visors, wobbly animations, ragdoll when hit or spaghettified.
+- **Customizer:** body shape, suit color, helmet/visor style, hats and silly accessories, emotes. Unlock more cosmetics by feeding milestones.
+- Friends must be easy to tell apart at a distance (player color + silhouette).
+
 ## Art direction
 - Clean stylized 3D, dark space, strong glow. "Pretty science documentary meets toy."
 - Black hole: gravitational lensing, bright accretion disk with Doppler beaming, photon ring (done in M1).
@@ -102,8 +112,7 @@ Each step changes the hole's size, disk brightness, lensing strength and the mus
 The hole eats the galaxy and becomes unstable. Real big black holes don't explode, so this is the sci-fi part: an overload triggers a **Big Bang**. Credits roll over the new universe. Then **New Universe+**: start a new run with permanent bonuses (endless mode).
 
 ## Open questions (Dino decides)
-- Humor level: silly (snacks, a hungry hole with personality) or calm and pretty?
-- Look of the players and the ship: cute toy or sleek sci-fi?
+- Ship look: goofy like the avatars, or a bit sleeker?
 - Who dropped you on the planet, and why? (story framing for the energy goal)
 - How harsh is starving: setback only, or can a run be lost?
 - Does each player have their own role, or is everyone equal?

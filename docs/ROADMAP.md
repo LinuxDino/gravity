@@ -21,6 +21,7 @@ The vision changed on 2026-12-05 (planet start, first person, Dyson sphere). See
 - [ ] GodotSteam integrated (app ID 480)
 - [ ] Host/join through a Steam lobby + invite
 - [ ] 2 first-person players walk on a small round planet (gravity toward its center), synced
+- [ ] Placeholder funny avatar (body + helmet + player color) so friends see each other
 - [ ] Proximity voice with Steam Voice
 - [ ] Time-dilation pitch shift near a test black hole
 - **Gate:** voice is clear and synced. If not → switch to the Unity fallback now.
@@ -47,6 +48,7 @@ The vision changed on 2026-12-05 (planet start, first person, Dyson sphere). See
 - [ ] Build the first ship, fly it in co-op
 - [ ] Asteroids and moons: tractor beam, tow, throw, multi-player towing
 - [ ] Ship and tool upgrades
+- [ ] Avatar customizer v1 (colors, helmets, hats, emotes)
 
 ## M6 — Dyson Sphere (Act 4)
 - [ ] Energy system (solar → accretion collectors → Dyson)
@@ -62,6 +64,7 @@ The vision changed on 2026-12-05 (planet start, first person, Dyson sphere). See
 
 ## M8 — Polish & Steam
 - [ ] Menus, settings, quality presets, rebinding
+- [ ] Customizer v2: unlockable cosmetics from feeding milestones
 - [ ] Music + full SFX pass
 - [ ] Steam app ID, achievements, store page, trailer capture
 - [ ] macOS signing/notarization, Windows + Linux builds
