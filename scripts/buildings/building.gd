@@ -8,6 +8,8 @@ const SCRIPTS := {
 	"miner": "res://scripts/buildings/miner.gd",
 	"magnet": "res://scripts/buildings/magnet.gd",
 	"cannon": "res://scripts/buildings/cannon.gd",
+	"fabricator": "res://scripts/buildings/fabricator.gd",
+	"launchpad": "res://scripts/buildings/launch_pad.gd",
 }
 
 @export var building_id: int = 0

@@ -5,7 +5,9 @@ extends Node
 
 signal changed
 
-const TYPES: Array[String] = ["rock", "metal", "crystal"]
+const RAW_TYPES: Array[String] = ["rock", "metal", "crystal"]
+const PART_TYPES: Array[String] = ["plate", "circuit", "thruster"]
+const TYPES: Array[String] = ["rock", "metal", "crystal", "plate", "circuit", "thruster"]
 ## Which resource each planet layer gives.
 const LAYER_RESOURCE: Array[String] = ["rock", "metal", "crystal"]
 
@@ -20,6 +22,18 @@ const LAYER_RESOURCE: Array[String] = ["rock", "metal", "crystal"]
 @export var crystal: int = 0:
 	set(v):
 		crystal = v
+		changed.emit()
+@export var plate: int = 0:
+	set(v):
+		plate = v
+		changed.emit()
+@export var circuit: int = 0:
+	set(v):
+		circuit = v
+		changed.emit()
+@export var thruster: int = 0:
+	set(v):
+		thruster = v
 		changed.emit()
 
 
@@ -47,7 +61,10 @@ func spend(cost: Dictionary) -> bool:
 
 
 func to_dict() -> Dictionary:
-	return {"rock": rock, "metal": metal, "crystal": crystal}
+	var d := {}
+	for t in TYPES:
+		d[t] = amount(t)
+	return d
 
 
 func from_dict(d: Dictionary) -> void:

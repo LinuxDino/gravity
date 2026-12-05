@@ -47,6 +47,9 @@ var _spaghetti_t: float = 0.0
 var _spaghetti_dir: Vector3 = Vector3.UP
 var _flame: GPUParticles3D
 var build: BuildController
+## Ship we're sitting in (null = on foot) and seat index (0 = pilot).
+var vehicle: Ship = null
+var seat: int = -1
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
@@ -142,6 +145,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
+		if is_pilot():
+			return # the ship steers with the mouse
+		if vehicle:
+			look_pitch = clampf(look_pitch - mm.relative.y * mouse_sensitivity, -1.45, 1.45)
+			return
 		_look(Vector2(mm.relative.x, mm.relative.y) * mouse_sensitivity)
 	elif event.is_action_pressed("voice_mute"):
 		voice.muted = not voice.muted
@@ -183,6 +191,28 @@ func _build_flame() -> void:
 	$Avatar/Backpack.add_child(_flame)
 
 
+func set_vehicle(ship: Ship, seat_index: int) -> void:
+	vehicle = ship
+	seat = seat_index
+	collision_layer = 0 if ship else 2
+	collision_mask = 0 if ship else 1
+	if ship and seat_index == 0:
+		look_pitch = 0.0
+	if ship and is_local() and build:
+		build.set_active(false)
+
+
+func is_pilot() -> bool:
+	return vehicle != null and seat == 0
+
+
+@rpc("any_peer", "call_local", "reliable")
+func exit_vehicle(at: Vector3) -> void:
+	set_vehicle(null, -1)
+	global_position = at
+	velocity = Vector3.ZERO
+
+
 func aim_direction() -> Vector3:
 	return -head.global_basis.z.normalized()
 
@@ -193,6 +223,17 @@ func _look(delta_look: Vector2) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if vehicle != null:
+		if not is_instance_valid(vehicle):
+			set_vehicle(null, -1)
+		else:
+			global_transform = vehicle.seat_transform(seat)
+			velocity = vehicle.linear_velocity
+			if is_local() and not is_pilot():
+				var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+				if stick != Vector2.ZERO:
+					look_pitch = clampf(look_pitch - stick.y * stick_sensitivity * delta, -1.45, 1.45)
+			return
 	if not is_local():
 		return
 	var g := Gravity.at(get_tree(), global_position)

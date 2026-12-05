@@ -72,6 +72,15 @@ properties/1/replication_mode = 2
 properties/2/path = NodePath(".:crystal")
 properties/2/spawn = true
 properties/2/replication_mode = 2
+properties/3/path = NodePath(".:plate")
+properties/3/spawn = true
+properties/3/replication_mode = 2
+properties/4/path = NodePath(".:circuit")
+properties/4/spawn = true
+properties/4/replication_mode = 2
+properties/5/path = NodePath(".:thruster")
+properties/5/spawn = true
+properties/5/replication_mode = 2
 
 [node name="World" type="Node3D"]
 script = ExtResource("1_world")
@@ -139,6 +148,11 @@ replication_config = SubResource("SceneReplicationConfig_hole")
 
 [node name="BuildingSpawner" type="MultiplayerSpawner" parent="."]
 spawn_path = NodePath("../Buildings")
+
+[node name="Ships" type="Node3D" parent="."]
+
+[node name="ShipSpawner" type="MultiplayerSpawner" parent="."]
+spawn_path = NodePath("../Ships")
 
 [node name="PlayerSpawner" type="MultiplayerSpawner" parent="."]
 spawn_path = NodePath("../Players")

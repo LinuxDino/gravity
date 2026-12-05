@@ -1,0 +1,198 @@
+class_name Ship
+extends RigidBody3D
+## JUNK-01, the co-op ship. Seat 0 is the pilot; seats 1-3 are passengers.
+## The pilot's machine simulates the ship (multiplayer authority moves to the
+## pilot when they sit down; the host owns it when nobody flies).
+## Flight is "6DOF-light": move with the left stick, rise/sink with A/B,
+## steer with the right stick or mouse. It auto-levels near planets.
+
+## Seat = where the player's feet go; eyes are ~1.65 m above.
+const SEATS: Array[Vector3] = [Vector3(0, -0.85, -2.45), Vector3(-0.8, -1.3, -0.4), Vector3(0.8, -1.3, -0.4), Vector3(0, -1.3, 1.0)]
+const EXIT_OFFSET := Vector3(3.6, 0.0, -1.0)
+
+@export var pilot_id: int = 0
+@export var thrust: float = 26.0
+@export var boost_mult: float = 2.0
+@export var turn_speed: float = 1.6
+@export var max_speed: float = 70.0
+
+## Seat index per peer id (host decides, broadcast to all).
+var seats: Dictionary = {}
+var _steer: Vector2 = Vector2.ZERO
+var _flames: Array[GPUParticles3D] = []
+var _engine: AudioStreamPlayer3D
+
+
+func _ready() -> void:
+	add_to_group("ships")
+	gravity_scale = 0.0
+	mass = 40.0
+	linear_damp = 0.4
+	angular_damp = 3.0
+	can_sleep = false
+	collision_layer = 1 | 8
+	collision_mask = 1 | 4
+	ShipModel.build($Model as Node3D)
+	_build_flames()
+	_engine = AudioStreamPlayer3D.new()
+	var st: AudioStreamOggVorbis = load("res://audio/sfx/kenney/spaceEngine_000.ogg") if ResourceLoader.exists("res://audio/sfx/kenney/spaceEngine_000.ogg") else load("res://audio/sfx/kenney/engineCircular_000.ogg")
+	st.loop = true
+	_engine.stream = st
+	_engine.unit_size = 10.0
+	_engine.volume_db = -6.0
+	add_child(_engine)
+	_update_authority()
+
+
+func seat_transform(index: int) -> Transform3D:
+	return global_transform * Transform3D(Basis.IDENTITY, SEATS[clampi(index, 0, SEATS.size() - 1)])
+
+
+func exit_point() -> Vector3:
+	return global_transform * EXIT_OFFSET
+
+
+## Point in front of the ship where the tractor beam holds things.
+func hold_point(distance: float) -> Vector3:
+	return global_position - global_basis.z * distance
+
+
+func forward() -> Vector3:
+	return -global_basis.z
+
+
+func free_seat() -> int:
+	for i in SEATS.size():
+		if not i in seats.values():
+			return i
+	return -1
+
+
+func set_seats(new_seats: Dictionary) -> void:
+	seats = new_seats
+	pilot_id = 0
+	for id: int in seats:
+		if int(seats[id]) == 0:
+			pilot_id = id
+	_update_authority()
+
+
+func _update_authority() -> void:
+	var owner_id := pilot_id if pilot_id != 0 else 1
+	set_multiplayer_authority(owner_id)
+	var simulate := multiplayer.multiplayer_peer != null and is_multiplayer_authority()
+	freeze = not simulate
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+
+
+func _physics_process(delta: float) -> void:
+	if multiplayer.multiplayer_peer == null or not is_multiplayer_authority():
+		return
+	var g := Gravity.at(get_tree(), global_position)
+	apply_central_force(g * mass)
+	var flying := pilot_id != 0 and pilot_id == multiplayer.get_unique_id() and not WorldHud.menu_open
+	var thrusting := false
+	if flying:
+		var mv := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		var lift := Input.get_action_strength("jump") - Input.get_action_strength("descend")
+		var power := thrust * (boost_mult if Input.is_action_pressed("sprint") else 1.0)
+		var b := global_basis
+		var dir := b.x * mv.x + b.z * mv.y + b.y * lift
+		if dir.length() > 0.05:
+			apply_central_force(dir.limit_length(1.0) * power * mass)
+			thrusting = true
+		# Hover assist: cancel gravity when nobody pushes up/down.
+		if absf(lift) < 0.1:
+			apply_central_force(-g * mass * 0.95)
+		var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+		_steer = _steer.lerp(stick + _mouse_steer(), clampf(delta * 10.0, 0.0, 1.0))
+		angular_velocity = angular_velocity.lerp(
+			b.y * -_steer.x * turn_speed + b.x * -_steer.y * turn_speed, clampf(delta * 6.0, 0.0, 1.0))
+		_mouse_accum = Vector2.ZERO
+	elif pilot_id == 0:
+		# Parked: hold still above the ground.
+		apply_central_force(-g * mass)
+		linear_velocity = linear_velocity.lerp(Vector3.ZERO, clampf(delta * 2.0, 0.0, 1.0))
+	_auto_level(delta, g)
+	if linear_velocity.length() > max_speed:
+		linear_velocity = linear_velocity.limit_length(max_speed)
+	_set_thrusting(thrusting)
+
+
+var _mouse_accum: Vector2 = Vector2.ZERO
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and pilot_id == multiplayer.get_unique_id() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_mouse_accum += (event as InputEventMouseMotion).relative * 0.02
+
+
+func _mouse_steer() -> Vector2:
+	return _mouse_accum.limit_length(1.5)
+
+
+## Stabiliser: near a planet, turn "up" toward away-from-gravity
+## (roll always, pitch only when the pilot isn't steering).
+func _auto_level(delta: float, g: Vector3) -> void:
+	if g.length() < 0.5:
+		return
+	var want_up := -g.normalized()
+	var b := global_basis
+	var axis := b.y.cross(want_up)
+	if absf(_steer.y) > 0.1:
+		axis = b.z * axis.dot(b.z) # keep only the roll part while pitching
+	angular_velocity += axis * 4.0 * delta
+
+
+@export var thrusting: bool = false
+
+
+func _set_thrusting(on: bool) -> void:
+	thrusting = on
+
+
+func _process(_delta: float) -> void:
+	for f in _flames:
+		f.emitting = thrusting or pilot_id != 0
+		f.amount_ratio = 1.0 if thrusting else 0.3
+	if DisplayServer.get_name() != "headless":
+		if pilot_id != 0 and not _engine.playing:
+			_engine.play()
+		elif pilot_id == 0 and _engine.playing:
+			_engine.stop()
+		_engine.pitch_scale = 1.4 if thrusting else 0.8
+
+
+func _build_flames() -> void:
+	for pos: Vector3 in [Vector3(-1.1, -0.2, 4.6), Vector3(1.1, -0.2, 4.6), Vector3(0, 1.2, 4.2)]:
+		var f := GPUParticles3D.new()
+		f.amount = 50
+		f.lifetime = 0.4
+		f.local_coords = false
+		f.emitting = false
+		var pm := ParticleProcessMaterial.new()
+		pm.direction = Vector3(0, 0, 1)
+		pm.spread = 8.0
+		pm.initial_velocity_min = 10.0
+		pm.initial_velocity_max = 16.0
+		pm.gravity = Vector3.ZERO
+		pm.scale_min = 1.0
+		pm.scale_max = 1.8
+		var grad := Gradient.new()
+		grad.set_color(0, Color(0.6, 0.95, 1.0, 1.0))
+		grad.set_color(1, Color(0.2, 0.3, 1.0, 0.0))
+		var ramp := GradientTexture1D.new()
+		ramp.gradient = grad
+		pm.color_ramp = ramp
+		f.process_material = pm
+		var q := QuadMesh.new()
+		q.size = Vector2(0.6, 0.6)
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/trail_particle.gdshader")
+		m.set_shader_parameter("energy", 4.0)
+		q.material = m
+		f.draw_pass_1 = q
+		f.position = pos
+		f.visibility_aabb = AABB(Vector3(-50, -50, -50), Vector3(100, 100, 100))
+		add_child(f)
+		_flames.append(f)

@@ -59,8 +59,28 @@ const BUILDINGS := {
 		"desc": "Pulls loose rocks to the nearest Snack Cannon."},
 	"cannon": {"name": "Snack Cannon", "cost": {"rock": 15, "metal": 8},
 		"desc": "Fires rocks at the black hole (or into the compressor)."},
+	"fabricator": {"name": "Fabricator", "cost": {"rock": 20, "metal": 12, "crystal": 4},
+		"desc": "Crafts plates, circuits and thrusters for the ship."},
+	"launchpad": {"name": "Launch Pad", "cost": {"rock": 30, "metal": 20},
+		"desc": "Assembles the ship from parts. One per planet."},
 }
-const BUILD_ORDER: Array[String] = ["miner", "magnet", "cannon"]
+const BUILD_ORDER: Array[String] = ["miner", "magnet", "cannon", "fabricator", "launchpad"]
+
+# --- Manufacturing (Act 3) ------------------------------------------------------
+const RECIPES := {
+	"plate": {"in": {"rock": 4, "metal": 2}, "time": 3.0},
+	"circuit": {"in": {"metal": 3, "crystal": 2}, "time": 4.0},
+	"thruster": {"in": {"plate": 2, "circuit": 1}, "time": 6.0},
+}
+const SHIP_GRAB_RANGE := 45.0
+const SHIP_HOLD_DISTANCE := 10.0
+const SHIP_THROW_SPEED := 45.0
+const BOARD_RANGE := 8.0
+## Tractor "power": rocks heavier than this get carried slower (help each other!).
+const TOOL_POWER := 6.0
+const SHIP_POWER := 120.0
+## The junk ship's blueprint (parts delivered to the Launch Pad).
+const SHIP_COST := {"plate": 24, "circuit": 10, "thruster": 4}
 const BUILD_RANGE := 18.0
 const BUILD_MIN_SPACING := 4.5
 const MINER_RADIUS := 9.0

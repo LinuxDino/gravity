@@ -1,0 +1,45 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ship/ship.gd" id="1_ship"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hull"]
+radius = 1.7
+height = 7.0
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wings"]
+size = Vector3(8, 0.6, 2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_legs"]
+size = Vector3(2.8, 1.2, 3.6)
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_ship"]
+properties/0/path = NodePath(".:position")
+properties/0/spawn = true
+properties/0/replication_mode = 1
+properties/1/path = NodePath(".:quaternion")
+properties/1/spawn = true
+properties/1/replication_mode = 1
+properties/2/path = NodePath(".:thrusting")
+properties/2/spawn = true
+properties/2/replication_mode = 2
+
+[node name="Ship" type="RigidBody3D"]
+script = ExtResource("1_ship")
+
+[node name="Model" type="Node3D" parent="."]
+
+[node name="Hull" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+shape = SubResource("CapsuleShape3D_hull")
+
+[node name="Wings" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0.9)
+shape = SubResource("BoxShape3D_wings")
+
+[node name="Legs" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.1, 0.5)
+shape = SubResource("BoxShape3D_legs")
+
+[node name="Sync" type="MultiplayerSynchronizer" parent="."]
+replication_interval = 0.033
+replication_config = SubResource("SceneReplicationConfig_ship")

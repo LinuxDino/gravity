@@ -14,6 +14,7 @@ static func default_bindings() -> Dictionary:
 		"move_forward": [_axis(JOY_AXIS_LEFT_Y, -1.0), _key(KEY_W)],
 		"move_back": [_axis(JOY_AXIS_LEFT_Y, 1.0), _key(KEY_S)],
 		"jump": [_button(JOY_BUTTON_A), _key(KEY_SPACE)],
+		"descend": [_button(JOY_BUTTON_B), _key(KEY_C), _key(KEY_CTRL)],
 		"sprint": [_button(JOY_BUTTON_LEFT_STICK), _key(KEY_SHIFT)],
 		"tool_primary": [_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0), _mouse(MOUSE_BUTTON_LEFT)],
 		"tool_secondary": [_axis(JOY_AXIS_TRIGGER_LEFT, 1.0), _mouse(MOUSE_BUTTON_RIGHT)],

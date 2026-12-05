@@ -11,12 +11,18 @@ const RES_ICONS := {
 	"rock": preload("res://assets/icons/rock_lorc.svg"),
 	"metal": preload("res://assets/icons/metal-bar_lorc.svg"),
 	"crystal": preload("res://assets/icons/crystal-growth_lorc.svg"),
+	"plate": preload("res://assets/icons/anvil_lorc.svg"),
+	"circuit": preload("res://assets/icons/gears_lorc.svg"),
+	"thruster": preload("res://assets/icons/rocket_lorc.svg"),
 }
-const RES_COLORS := {"rock": Color(0.85, 0.78, 0.8), "metal": Color(1.0, 0.6, 0.35), "crystal": Color(0.4, 0.95, 1.0)}
+const RES_COLORS := {"rock": Color(0.85, 0.78, 0.8), "metal": Color(1.0, 0.6, 0.35), "crystal": Color(0.4, 0.95, 1.0),
+	"plate": Color(0.8, 0.85, 0.95), "circuit": Color(0.5, 1.0, 0.5), "thruster": Color(1.0, 0.85, 0.3)}
 const BUILD_ICONS := {
 	"miner": preload("res://assets/icons/drill_lorc.svg"),
 	"magnet": preload("res://assets/icons/magnet_lorc.svg"),
 	"cannon": preload("res://assets/icons/laser-blast_lorc.svg"),
+	"fabricator": preload("res://assets/icons/factory_delapouite.svg"),
+	"launchpad": preload("res://assets/icons/crane_delapouite.svg"),
 }
 const MSG_SOUND := preload("res://audio/ui/confirmation_002.ogg")
 
@@ -121,13 +127,13 @@ func _build_resources(root: Control) -> void:
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 14)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 14)
+	h.add_theme_constant_override("separation", 8)
 	panel.add_child(h)
 	for t: String in Inventory.TYPES:
-		h.add_child(_icon(RES_ICONS[t], 26, RES_COLORS[t]))
+		h.add_child(_icon(RES_ICONS[t], 22, RES_COLORS[t]))
 		var l := Label.new()
 		l.theme_type_variation = "HudLabel"
-		l.custom_minimum_size = Vector2(44, 0)
+		l.custom_minimum_size = Vector2(30, 0)
 		l.text = "0"
 		h.add_child(l)
 		_res_labels[t] = l
@@ -257,7 +263,11 @@ func _process(_delta: float) -> void:
 	var local := get_tree().get_first_node_in_group("local_player") as Player
 	_update_objective(world)
 	for t: String in _res_labels:
-		(_res_labels[t] as Label).text = str(world.inventory.amount(t))
+		var l := _res_labels[t] as Label
+		l.text = str(world.inventory.amount(t))
+		var show := t in Inventory.RAW_TYPES or world.inventory.amount(t) > 0 or world.launch_pad() != null
+		l.visible = show
+		(l.get_parent().get_child(l.get_index() - 1) as Control).visible = show
 	_update_crew(world, local)
 	_net_label.text = Net.describe() + "   ·   Start / Esc: menu"
 	if local:
@@ -334,6 +344,17 @@ func _update_crew(world: World, local: Player) -> void:
 
 
 func _update_aim(local: Player) -> void:
+	if local.is_pilot():
+		_crosshair.state = MultiTool.Aim.HOLDING if local.held_rock_name != "" else MultiTool.Aim.NONE
+		_hint.text = "Move: left stick / WASD   Up / down: A / B (Space / C)   Steer: right stick / mouse   Boost: L3 / Shift\nTractor: hold LT / RMB   Fling: RT / LMB   Leave: Y / E"
+		return
+	if local.vehicle:
+		_hint.text = "Passenger: you can still mine and grab.   Leave: Y / E"
+	var tool_near := local.get_node("Head/MultiTool") as MultiTool
+	if local.vehicle == null and tool_near.near_ship() != null and tool_near.aim_state != MultiTool.Aim.ROCK:
+		_hint.text = "Y / E  Board JUNK-01"
+		_crosshair.state = tool_near.aim_state
+		return
 	if local.build and local.build.active:
 		_crosshair.state = MultiTool.Aim.NONE
 		var p := local.build.problem

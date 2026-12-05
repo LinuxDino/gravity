@@ -1,0 +1,78 @@
+extends TestCase
+## Act 3: fabricator, launch pad, the ship, boarding and flying.
+
+func _world() -> World:
+	Net.prepare_solo()
+	var w := spawn("res://scenes/world.tscn") as World
+	for i in 5:
+		await tree.process_frame
+	w.inventory.from_dict({"rock": 900, "metal": 900, "crystal": 900})
+	return w
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await tree.physics_frame
+
+
+func _tile_near(w: World, dir: Vector3) -> int:
+	var target := w.planet.surface_point(dir)
+	var best := -1
+	var best_d := INF
+	for id in w.planet.tile_count():
+		if w.planet.tile_layer(id) == 0 and not w.planet.is_foundation(id):
+			var d := w.planet.to_global(w.planet.tile_top(id)).distance_to(target)
+			if d < best_d:
+				best_d = d
+				best = id
+	return best
+
+
+func _build(w: World, type: String, dir: Vector3) -> Building:
+	var t := _tile_near(w, dir)
+	var p := w.players.get_child(0) as Player
+	p.global_position = w.planet.to_global(w.planet.tile_top(t)) + w.planet.to_global(w.planet.tile_top(t)).normalized() * 3.0
+	w.request_build(type, t)
+	await _frames(2)
+	return w.buildings.get_child(w.buildings.get_child_count() - 1) as Building
+
+
+func test_fabricator_crafts_parts_for_the_ship() -> void:
+	var w: World = await _world()
+	await _build(w, "fabricator", Vector3(0.4, 1, 0.4))
+	await _frames(60 * 8)
+	var parts := w.inventory.plate + w.inventory.circuit + w.inventory.thruster
+	assert_true(parts > 0, "crafted something (%s)" % str(w.inventory.to_dict()))
+	assert_eq(Fabricator.next_recipe(w.inventory, w) in ["thruster", "circuit", "plate"], true, "still needs parts")
+	Net.end_session()
+
+
+func test_launch_pad_builds_ship_then_board_and_fly() -> void:
+	var w: World = await _world()
+	var pad := await _build(w, "launchpad", Vector3(-0.45, 1, 0.3)) as LaunchPad
+	w.inventory.from_dict({"plate": 99, "circuit": 99, "thruster": 99})
+	var t := 0
+	while not pad.complete and t < 1200:
+		await tree.physics_frame
+		t += 1
+	assert_true(pad.complete, "pad finished (%f)" % pad.fraction())
+	await _frames(3)
+	assert_eq(w.ships.get_child_count(), 1, "ship spawned")
+	var ship := w.ships.get_child(0) as Ship
+	var p := w.players.get_child(0) as Player
+	p.global_position = ship.global_position + Vector3(2, 0, 0)
+	w.request_board()
+	await _frames(3)
+	assert_true(p.is_pilot(), "pilot seat")
+	assert_eq(ship.pilot_id, p.peer_id, "ship knows its pilot")
+	var start := ship.global_position
+	Input.action_press("move_forward")
+	await _frames(90)
+	Input.action_release("move_forward")
+	assert_true(ship.global_position.distance_to(start) > 3.0, "flew (%f m)" % ship.global_position.distance_to(start))
+	assert_true(p.global_position.distance_to(ship.seat_transform(0).origin) < 0.5, "pilot rides along")
+	w.request_unboard()
+	await _frames(3)
+	assert_true(p.vehicle == null, "left the ship")
+	assert_eq(ship.pilot_id, 0, "no pilot")
+	Net.end_session()

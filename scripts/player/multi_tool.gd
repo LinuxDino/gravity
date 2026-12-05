@@ -74,7 +74,8 @@ func _local_input(delta: float) -> void:
 	_grab_cooldown -= delta
 	var from := player.camera.global_position
 	var dir := player.aim_direction()
-	var reach := maxf(Balance.MINE_RANGE, Balance.GRAB_RANGE)
+	var grab_range := Balance.SHIP_GRAB_RANGE if player.is_pilot() else Balance.GRAB_RANGE
+	var reach := maxf(Balance.MINE_RANGE, grab_range)
 	var q := PhysicsRayQueryParameters3D.create(from, from + dir * reach, 1 | Rock.LAYER_ROCK, [player.get_rid()])
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 	var primary := Input.is_action_pressed("tool_primary")
@@ -82,13 +83,19 @@ func _local_input(delta: float) -> void:
 	aim_state = _classify(hit, from, dir)
 
 	if Input.is_action_just_pressed("interact"):
+		if player.vehicle != null:
+			world().request_unboard.rpc_id(1)
+			return
 		var target := player.held_rock_name
 		if target == "":
 			var r := _rock_in_aim(hit, from, dir)
-			if r:
+			if r and r.rock_mass <= Balance.TOOL_POWER * 2.0:
 				target = String(r.name)
 		if target != "":
 			world().request_pocket.rpc_id(1, target)
+			return
+		if near_ship() != null:
+			world().request_board.rpc_id(1)
 			return
 
 	if player.held_rock_name != "":
@@ -107,7 +114,9 @@ func _local_input(delta: float) -> void:
 			player.mining = false
 			return
 
-	if primary:
+	if primary and player.is_pilot():
+		player.mining = false
+	elif primary:
 		player.mining = true
 		var collider: Object = hit.get("collider")
 		if collider is Planet and from.distance_to(hit["position"]) <= Balance.MINE_RANGE:
@@ -125,6 +134,13 @@ func _local_input(delta: float) -> void:
 	else:
 		player.mining = false
 		_flush_mining()
+
+
+func near_ship() -> Ship:
+	for s: Node in get_tree().get_nodes_in_group("ships"):
+		if (s as Node3D).global_position.distance_to(player.global_position) < Balance.BOARD_RANGE:
+			return s
+	return null
 
 
 func _classify(hit: Dictionary, from: Vector3, dir: Vector3) -> int:
@@ -148,16 +164,17 @@ func _flush_mining() -> void:
 
 ## Rock under the crosshair, or the closest one roughly in front of you.
 func _rock_in_aim(hit: Dictionary, from: Vector3, dir: Vector3) -> Rock:
+	var grab_range := Balance.SHIP_GRAB_RANGE if player.is_pilot() else Balance.GRAB_RANGE
 	var collider: Object = hit.get("collider")
-	if collider is Rock and from.distance_to((collider as Rock).global_position) <= Balance.GRAB_RANGE:
+	if collider is Rock and from.distance_to((collider as Rock).global_position) <= grab_range:
 		return collider as Rock
 	var best: Rock = null
-	var best_score := 0.93
+	var best_score := 0.93 if not player.is_pilot() else 0.97
 	for r: Node in get_tree().get_nodes_in_group("rocks"):
 		var rock := r as Rock
 		var to := rock.global_position - from
 		var dist := to.length()
-		if dist > Balance.GRAB_RANGE or dist < 0.01:
+		if dist > grab_range or dist < 0.01:
 			continue
 		var score := to.normalized().dot(dir)
 		if score > best_score:
@@ -167,6 +184,8 @@ func _rock_in_aim(hit: Dictionary, from: Vector3, dir: Vector3) -> Rock:
 
 
 func _update_visuals() -> void:
+	if player.is_local():
+		viewmodel.visible = not player.is_pilot()
 	var start := muzzle_position()
 	_place_beam(beam, start, player.beam_end, player.mining)
 	if player.mining and not hum.playing:

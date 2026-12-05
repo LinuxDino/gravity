@@ -6,6 +6,7 @@ extends Node3D
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const ROCK_SCENE: PackedScene = preload("res://scenes/rock.tscn")
+const SHIP_SCENE: PackedScene = preload("res://scenes/ship.tscn")
 
 @onready var players: Node3D = $Players
 @onready var rocks: Node3D = $Rocks
@@ -13,6 +14,8 @@ const ROCK_SCENE: PackedScene = preload("res://scenes/rock.tscn")
 @onready var rock_spawner: MultiplayerSpawner = $RockSpawner
 @onready var buildings: Node3D = $Buildings
 @onready var building_spawner: MultiplayerSpawner = $BuildingSpawner
+@onready var ships: Node3D = $Ships
+@onready var ship_spawner: MultiplayerSpawner = $ShipSpawner
 @onready var planet: Planet = $Planet
 @onready var compressor: Compressor = $Compressor
 @onready var hole: BlackHole = $BlackHole
@@ -39,6 +42,7 @@ func _ready() -> void:
 	spawner.spawn_function = _spawn_player
 	rock_spawner.spawn_function = _spawn_rock
 	building_spawner.spawn_function = _spawn_building
+	ship_spawner.spawn_function = _spawn_ship
 	Net.session_started.connect(_on_session_started)
 	planet.tile_broken.connect(_on_tile_broken)
 	compressor.collapse_started.connect(_on_collapse_started)
@@ -69,6 +73,10 @@ func _on_session_started() -> void:
 			_dev_hole.call_deferred()
 		if "--dev-machines" in OS.get_cmdline_user_args():
 			_dev_machines.call_deferred()
+		if "--dev-ship" in OS.get_cmdline_user_args():
+			_dev_ship.call_deferred()
+		if "--dev-pilot" in OS.get_cmdline_user_args():
+			_dev_ship.call_deferred(true)
 
 
 ## Dev/screenshot shortcut: skip to the black hole with some rocks around.
@@ -82,6 +90,34 @@ func _dev_hole() -> void:
 	for i in 4:
 		var dir := Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)).normalized()
 		_on_tile_broken(0, i % 3, planet.surface_point(dir, 2.0), dir)
+
+
+## Dev/screenshot shortcut: a half-built pad plus a finished ship next to it.
+func _dev_ship(board: bool = false) -> void:
+	inventory.from_dict({"rock": 300, "metal": 300, "crystal": 100, "plate": 10, "circuit": 4})
+	var target := planet.surface_point(Vector3(-0.3, 1, 0.25))
+	var best := -1
+	var best_d := INF
+	for id in planet.tile_count():
+		if planet.tile_layer(id) == 0 and not planet.is_foundation(id):
+			var d := planet.to_global(planet.tile_top(id)).distance_to(target)
+			if d < best_d:
+				best_d = d
+				best = id
+	var p := player_by_peer(multiplayer.get_unique_id())
+	if p:
+		p.global_position = target + target.normalized() * 2.0
+	request_build("launchpad", best)
+	var up := target.normalized()
+	var side := up.cross(Vector3.FORWARD).normalized()
+	var fwd := side.cross(up).normalized()
+	spawn_ship(Transform3D(Basis(side, up, -fwd), target + up * 6.0 + side * 14.0))
+	if p:
+		p.global_position = target + up * 2.0 + side * 9.0 + fwd * 6.0
+	if board and p:
+		await get_tree().create_timer(0.3).timeout
+		p.global_position = ships.get_child(0).global_position + up * 1.0
+		request_board()
 
 
 ## Dev/screenshot shortcut: resources + one of each machine near spawn.
@@ -179,6 +215,12 @@ func add_player(id: int) -> void:
 
 func remove_player(id: int) -> void:
 	_release(id)
+	for sh: Node in ships.get_children():
+		var ship := sh as Ship
+		if ship.seats.has(id):
+			var seats_copy := ship.seats.duplicate()
+			seats_copy.erase(id)
+			_set_seats.rpc(ship.name, seats_copy)
 	_slots.erase(id)
 	var n := players.get_node_or_null(str(id))
 	if n:
@@ -241,9 +283,20 @@ func request_grab(rock_name: String) -> void:
 	var id := _sender()
 	var p := player_by_peer(id)
 	var r := rocks.get_node_or_null(rock_name) as Rock
-	if p == null or r == null or r.holder != 0 or _held.has(id):
+	if p == null or r == null or _held.has(id):
 		return
-	if p.global_position.distance_to(r.global_position) > Balance.GRAB_RANGE + 3.0:
+	if r.holder != 0:
+		# Help pull a heavy rock someone else is holding.
+		if r.rock_mass > Balance.TOOL_POWER:
+			var helpers: Array = r.get_meta("helpers", [])
+			if not id in helpers:
+				helpers.append(id)
+				r.set_meta("helpers", helpers)
+				_held[id] = r
+				_set_holding.rpc(id, r.name)
+		return
+	var reach := Balance.SHIP_GRAB_RANGE if is_pilot(id) else Balance.GRAB_RANGE
+	if p.global_position.distance_to(r.global_position) > reach + 3.0:
 		return
 	r.holder = id
 	r.collision_mask = 1 # don't bump into other rocks while carried
@@ -266,7 +319,11 @@ func request_throw() -> void:
 	var p := player_by_peer(id)
 	_release(id)
 	if r and p:
-		r.linear_velocity = p.aim_direction() * Balance.THROW_SPEED + p.velocity
+		var ship := ship_of(id)
+		if ship and is_pilot(id):
+			r.linear_velocity = ship.forward() * Balance.SHIP_THROW_SPEED + ship.linear_velocity
+		else:
+			r.linear_velocity = p.aim_direction() * Balance.THROW_SPEED + p.velocity
 		effects.play_at.rpc("throw", r.global_position)
 
 
@@ -294,8 +351,16 @@ func _release(id: int) -> void:
 	var r := _held.get(id) as Rock
 	_held.erase(id)
 	if r and is_instance_valid(r):
-		r.holder = 0
-		r.collision_mask = Rock.MASK_ROCK
+		var helpers: Array = r.get_meta("helpers", [])
+		if r.holder == id:
+			if helpers.is_empty():
+				r.holder = 0
+				r.collision_mask = Rock.MASK_ROCK
+			else:
+				r.holder = int(helpers.pop_front()) # a helper takes over
+		else:
+			helpers.erase(id)
+		r.set_meta("helpers", helpers)
 	if multiplayer.is_server() and player_by_peer(id):
 		_set_holding.rpc(id, "")
 
@@ -312,6 +377,108 @@ func _set_holding(peer: int, rock_name: String) -> void:
 
 # --- Buildings ----------------------------------------------------------------
 
+func launch_pad() -> LaunchPad:
+	for b: Node in buildings.get_children():
+		if b is LaunchPad:
+			return b
+	return null
+
+
+func ship_parts_delivered() -> Dictionary:
+	var pad := launch_pad()
+	return pad.delivered() if pad else {}
+
+
+# --- Ship ------------------------------------------------------------------------
+
+func spawn_ship(xform: Transform3D) -> void:
+	if not multiplayer.is_server():
+		return
+	ship_spawner.spawn({"name": "JUNK%d" % (ships.get_child_count() + 1), "origin": xform.origin,
+		"basis": xform.basis.get_rotation_quaternion()})
+
+
+func _spawn_ship(data: Variant) -> Node:
+	var d: Dictionary = data
+	var sh := SHIP_SCENE.instantiate() as Ship
+	sh.name = String(d["name"])
+	sh.transform = Transform3D(Basis(d["basis"] as Quaternion), d["origin"])
+	return sh
+
+
+func ship_of(peer: int) -> Ship:
+	for sh: Node in ships.get_children():
+		if (sh as Ship).seats.has(peer):
+			return sh
+	return null
+
+
+func is_pilot(peer: int) -> bool:
+	var sh := ship_of(peer)
+	return sh != null and int(sh.seats[peer]) == 0
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_board() -> void:
+	if not multiplayer.is_server():
+		return
+	var id := _sender()
+	var p := player_by_peer(id)
+	if p == null or ship_of(id) != null:
+		return
+	for sh: Node in ships.get_children():
+		var ship := sh as Ship
+		if ship.global_position.distance_to(p.global_position) > Balance.BOARD_RANGE:
+			continue
+		var seat := ship.free_seat()
+		if seat < 0:
+			continue
+		_release(id)
+		var seats_copy := ship.seats.duplicate()
+		seats_copy[id] = seat
+		_set_seats.rpc(ship.name, seats_copy)
+		effects.play_at.rpc("grab", ship.global_position)
+		return
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_unboard() -> void:
+	if not multiplayer.is_server():
+		return
+	var id := _sender()
+	var ship := ship_of(id)
+	if ship == null:
+		return
+	_release(id)
+	var seats_copy := ship.seats.duplicate()
+	seats_copy.erase(id)
+	_set_seats.rpc(ship.name, seats_copy)
+	var p := player_by_peer(id)
+	if p:
+		p.exit_vehicle.rpc_id(id, ship.exit_point())
+
+
+@rpc("authority", "call_local", "reliable")
+func _set_seats(ship_name: String, new_seats: Dictionary) -> void:
+	var ship := ships.get_node_or_null(ship_name) as Ship
+	if ship == null:
+		return
+	for p: Node in players.get_children():
+		var pl := p as Player
+		if pl.vehicle == ship and not new_seats.has(pl.peer_id):
+			pl.set_vehicle(null, -1)
+	ship.set_seats(new_seats)
+	for id: int in new_seats:
+		var pl := player_by_peer(id)
+		if pl:
+			pl.set_vehicle(ship, int(new_seats[id]))
+
+
+## Host: the pad finished the ship.
+func on_ship_complete(pad: LaunchPad) -> void:
+	spawn_ship(pad.spawn_transform())
+	_milestone.rpc("ship")
+
 ## Why a building can't go on this tile ("" = it can).
 func build_problem(type: String, tile: int, from: Vector3) -> String:
 	if not Balance.BUILDINGS.has(type):
@@ -326,6 +493,8 @@ func build_problem(type: String, tile: int, from: Vector3) -> String:
 	for b: Node in buildings.get_children():
 		if (b as Building).anchor_tile == tile or (b as Node3D).global_position.distance_to(pos) < Balance.BUILD_MIN_SPACING:
 			return "Too close to another machine"
+	if type == "launchpad" and launch_pad() != null:
+		return "Only one Launch Pad"
 	if not inventory.can_afford(Balance.BUILDINGS[type]["cost"]):
 		return "Not enough resources"
 	return ""
@@ -484,6 +653,8 @@ func _milestone(what: String) -> void:
 			for p: Node in players.get_children():
 				(p as Player).add_shake(1.2)
 			hud.show_message("PLANETQUAKE!\nThe crust is giving up. Snack Corp calls this 'progress'.", 5.0)
+		"ship":
+			hud.show_message("THE SHIP IS READY!\nIt's held together with tape and optimism.\nWalk up and press Y / E to board.", 6.0)
 		"planet_goal":
 			planet_goal_done = true
 			hud.show_message("%d%% OF THE PLANET EATEN!\nSnack Corp is shipping you a ship. (Coming in M5)" % int(Balance.PLANET_GOAL * 100.0), 6.0)
@@ -496,8 +667,23 @@ func _update_held(_delta: float) -> void:
 		if r == null or not is_instance_valid(r) or p == null:
 			_held.erase(id)
 			continue
+		if r.holder != id:
+			continue # helpers add power; the main holder steers
+		var ship := ship_of(id)
+		var power := Balance.TOOL_POWER
 		var target := p.head.global_position + p.aim_direction() * Balance.HOLD_DISTANCE
-		r.linear_velocity = (target - r.global_position) * 14.0
+		if ship and is_pilot(id):
+			target = ship.hold_point(Balance.SHIP_HOLD_DISTANCE + r.size)
+			power = Balance.SHIP_POWER
+		# Heavy things follow slowly: grab them together (or use the ship).
+		var helpers: Array = r.get_meta("helpers", [])
+		for h: int in helpers:
+			power += Balance.SHIP_POWER if is_pilot(h) else Balance.TOOL_POWER
+		var follow := clampf(power / maxf(r.rock_mass, 0.01), 0.05, 1.0)
+		var vel := (target - r.global_position) * 14.0 * follow
+		if ship and is_pilot(id):
+			vel += ship.linear_velocity
+		r.linear_velocity = vel
 		r.angular_velocity *= 0.9
 
 
@@ -591,6 +777,8 @@ func _flash_hole(amount: float) -> void:
 func _process(delta: float) -> void:
 	if _smoke_seconds > 0.0 and "--smoke-mine" in OS.get_cmdline_user_args():
 		_smoke_mine()
+	if _smoke_seconds > 0.0 and "--smoke-board" in OS.get_cmdline_user_args():
+		_smoke_board()
 	if _smoke_seconds > 0.0:
 		_smoke_seconds -= delta
 		_smoke_tick -= delta
@@ -613,6 +801,21 @@ func _smoke_mine() -> void:
 	Input.action_press("tool_primary")
 
 
+## Smoke test: get in the host's ship and fly forward.
+func _smoke_board() -> void:
+	var p := get_tree().get_first_node_in_group("local_player") as Player
+	if p == null or ships.get_child_count() == 0:
+		return
+	var ship := ships.get_child(0) as Ship
+	if p.vehicle == null and not p.has_meta("smoke_boarding"):
+		p.set_meta("smoke_boarding", true)
+		p.global_position = ship.global_position + ship.global_basis.y * 1.0
+		await get_tree().create_timer(0.5).timeout
+		request_board.rpc_id(1)
+	elif p.is_pilot():
+		Input.action_press("move_forward")
+
+
 func _print_smoke_report() -> void:
 	var voice_frames := 0
 	var names: Array[String] = []
@@ -629,4 +832,6 @@ func _print_smoke_report() -> void:
 		"tiles_alive": planet.alive_count(),
 		"rocks": rocks.get_child_count(),
 		"compressor_mass": compressor.mass_fed,
+		"ship_pos": SaveGame.vec_to_array(ships.get_child(0).global_position) if ships.get_child_count() > 0 else [],
+		"pilot": (ships.get_child(0) as Ship).pilot_id if ships.get_child_count() > 0 else 0,
 	}))
