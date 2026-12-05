@@ -87,6 +87,27 @@ func prepare_steam_join(lobby: int) -> void:
 
 ## Prepare + switch to the world scene.
 func go_to_world() -> void:
+	if DisplayServer.get_name() != "headless" and get_tree().root.get_node_or_null("Loader") == null:
+		var layer := CanvasLayer.new()
+		layer.name = "Loader"
+		layer.layer = 50
+		var bg := ColorRect.new()
+		bg.color = Color("#07060F")
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(bg)
+		var v := UIKit.vbox(10)
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg.add_child(v)
+		var t := UIKit.label("Printing your planet…", "H1Label")
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(t)
+		var sub := UIKit.label("Snack Corp Contractor Pod #42 is on approach.", "Body2Label")
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(sub)
+		get_tree().root.add_child(layer)
+		await get_tree().process_frame
+		await get_tree().process_frame
 	get_tree().change_scene_to_file(WORLD_SCENE)
 
 

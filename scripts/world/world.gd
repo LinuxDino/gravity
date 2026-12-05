@@ -53,6 +53,13 @@ var _smoke_tick: float = 1.0
 func _ready() -> void:
 	add_to_group("world")
 	AudioDirector.play_music("planet")
+	PropModels.build_drop_pod($DropPod)
+	(func() -> void:
+		var loader := get_tree().root.get_node_or_null("Loader")
+		if loader:
+			var tw := loader.create_tween()
+			tw.tween_property(loader.get_child(0), "modulate:a", 0.0, 0.4)
+			tw.tween_callback(loader.queue_free)).call_deferred()
 	var env := ($WorldEnvironment as WorldEnvironment).environment
 	var apply_quality := func(q: int) -> void: env.ssao_enabled = q >= Settings.Quality.MEDIUM
 	apply_quality.call(Settings.quality)

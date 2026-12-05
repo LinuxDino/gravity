@@ -230,10 +230,10 @@ static func chip(action: String) -> PanelContainer:
 		_chip_key.content_margin_top = 1
 		_chip_key.content_margin_bottom = 1
 	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(30, 30)
+	p.custom_minimum_size = Vector2(34, 34)
 	var l := Label.new()
 	l.theme_type_variation = "DataLabel"
-	l.add_theme_font_size_override("font_size", 16)
+	l.add_theme_font_size_override("font_size", 18)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	p.add_child(l)
@@ -255,6 +255,7 @@ static func prompt(action: String, text: String) -> HBoxContainer:
 	var h := hbox(8)
 	h.add_child(chip(action))
 	var l := caps(text, "CapsLabel")
+	l.add_theme_font_size_override("font_size", 19)
 	l.add_theme_color_override("font_color", TEXT_1)
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	l.add_theme_constant_override("outline_size", 6)

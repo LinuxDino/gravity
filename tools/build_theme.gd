@@ -54,11 +54,11 @@ func _initialize() -> void:
 	_label(t, "H2Label", disp, 28, C.text_1)
 	_label(t, "BodyLabel", body, 20, C.text_1)
 	_label(t, "Body2Label", body, 20, C.text_2)
-	_label(t, "CapsLabel", semi, 16, C.text_2)
+	_label(t, "CapsLabel", semi, 18, C.text_2)
 	_label(t, "DataLabel", data, 20, C.text_1)
 	_label(t, "BigDataLabel", data, 28, C.text_1)
-	_label(t, "SmallLabel", body, 14, C.text_2)
-	_label(t, "HintLabel", body, 14, C.text_3)
+	_label(t, "SmallLabel", body, 17, C.text_2)
+	_label(t, "HintLabel", body, 16, C.text_3)
 	# World-floating text (messages over the 3D view): outlined.
 	_label(t, "FloatLabel", disp, 44, C.text_1, Color(0, 0, 0, 0.7), 8)
 	# Back-compat names used around the code.

@@ -140,24 +140,10 @@ replication_config = SubResource("SceneReplicationConfig_comp")
 [node name="DropPod" type="StaticBody3D" parent="."]
 transform = Transform3D(0.9874, 0.1569, 0.0186, -0.1580, 0.9806, 0.1162, 0.0000, -0.1177, 0.9931, 9.414, 58.835, -7.060)
 
-[node name="Body" type="MeshInstance3D" parent="DropPod"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
-mesh = SubResource("CylinderMesh_pod")
-
-[node name="Top" type="MeshInstance3D" parent="DropPod"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
-mesh = SubResource("SphereMesh_podtop")
-
-[node name="Stripe" type="MeshInstance3D" parent="DropPod"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
-mesh = SubResource("TorusMesh_stripe")
-
 [node name="Sign" type="Label3D" parent="DropPod"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 1.3)
-pixel_size = 0.004
-text = "SNACK CORP
-Contractor Pod #42
-\"Build us a black hole.\""
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.98, 1.5)
+pixel_size = 0.0035
+text = "SNACK CORP · POD #42"
 font_size = 48
 outline_size = 10
 modulate = Color(1, 0.6, 0.35, 1)

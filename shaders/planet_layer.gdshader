@@ -77,6 +77,16 @@ void fragment() {
 		rough = 0.2;
 		metal = 0.3;
 	}
+	// Micro-relief: bend the normal with small-scale noise (cheap bumps/grit).
+	float e = 0.15;
+	float h0 = value_noise(wpos * 1.7) + 0.5 * value_noise(wpos * 4.3);
+	vec3 grad = vec3(
+		value_noise((wpos + vec3(e, 0, 0)) * 1.7) + 0.5 * value_noise((wpos + vec3(e, 0, 0)) * 4.3) - h0,
+		value_noise((wpos + vec3(0, e, 0)) * 1.7) + 0.5 * value_noise((wpos + vec3(0, e, 0)) * 4.3) - h0,
+		value_noise((wpos + vec3(0, 0, e)) * 1.7) + 0.5 * value_noise((wpos + vec3(0, 0, e)) * 4.3) - h0) / e;
+	grad -= wnrm * dot(grad, wnrm);
+	vec3 bumped = normalize(wnrm - grad * 0.22);
+	NORMAL = normalize((VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
 	ALBEDO = col;
 	EMISSION = emit;
 	ROUGHNESS = rough;

@@ -27,6 +27,8 @@ const COLLAPSE_TIME := 3.0
 
 
 func _ready() -> void:
+	PropModels.build_compressor(self, ring)
+	label.position.y = 8.2
 	var hum := AudioStreamPlayer3D.new()
 	var st: AudioStreamOggVorbis = load("res://audio/sfx/kenney/spaceEngineLow_000.ogg")
 	st.loop = true

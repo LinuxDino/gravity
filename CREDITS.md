@@ -50,11 +50,13 @@ Engine: [Godot Engine](https://godotengine.org) (MIT). Steam integration: [Godot
   - sun (lorc)
   - vortex (lorc)
   - wrench (sbed)
-- All 3D art, shaders, planets and the black hole are procedural (made for this game).
+- All 3D art (ship, machines, avatars, voxel planet), shaders and the black hole are procedural, made for this game.
+- UI design direction: `docs/DESIGN_BRIEF.md` (references are direction only).
 
 ## Fonts
-- **Lilita One** by Juan Montoreano, SIL Open Font License 1.1. `assets/fonts/OFL-LilitaOne.txt`
-- **Nunito** by Vernon Adams, Cyreal, Jacques Le Bailly, SIL Open Font License 1.1. `assets/fonts/OFL-Nunito.txt`
+- **Fredoka** by the Fredoka Project Authors (Milena Brandão, Hafontia), SIL Open Font License 1.1. `assets/fonts/OFL-Fredoka.txt`
+- **Space Grotesk** by the Space Grotesk Project Authors (Florian Karsten), SIL Open Font License 1.1. `assets/fonts/OFL-SpaceGrotesk.txt`
+- (Kept in the repo, currently unused: Lilita One, Nunito; both SIL OFL 1.1.)
 
 ## Sound
 - Sci-Fi Sounds, Interface Sounds and UI Pack sounds by **Kenney** (www.kenney.nl), CC0. Via opengameart.org.

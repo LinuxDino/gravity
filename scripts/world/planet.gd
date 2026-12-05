@@ -43,6 +43,7 @@ const GROUND_LAYER := 16
 
 
 func _ready() -> void:
+	var t0 := Time.get_ticks_msec()
 	add_to_group(Gravity.GROUP)
 	collision_layer = 1 | GROUND_LAYER
 	_base_gravity = surface_gravity
@@ -70,6 +71,8 @@ func _ready() -> void:
 					_ensure_buffer(k)
 					_dirty[k] = true
 	_flush_dirty(INF)
+	_scatter_pebbles()
+	print("Planet built in %d ms (%d chunks, %d pebbles)" % [Time.get_ticks_msec() - t0, _nodes.size(), _pebble_pos.size()])
 
 
 func _process(_delta: float) -> void:
@@ -153,6 +156,7 @@ func predict_dig(center: Vector3, r: float) -> void:
 
 func _apply_edit(center_world: Vector3, r: float) -> float:
 	var c := to_local(center_world)
+	_clear_pebbles(c, r + 0.6)
 	var lo := c - Vector3.ONE * (r + 2.0)
 	var hi := c + Vector3.ONE * (r + 2.0)
 	var removed := 0.0
@@ -208,6 +212,78 @@ func _chunk_of(v: float) -> int:
 
 func _update_gravity() -> void:
 	surface_gravity = _base_gravity * lerpf(1.0, Balance.MIN_GRAVITY_FRACTION, eaten_fraction())
+
+
+# --- Pebbles (decoration) --------------------------------------------------------
+
+var _pebbles: MultiMeshInstance3D
+var _pebble_pos: PackedVector3Array = PackedVector3Array()
+var _pebble_xf: Array[Transform3D] = []
+
+
+## Clusters of small rocks on the surface (one MultiMesh, cheap). They are
+## removed wherever someone digs, so nothing floats.
+func _scatter_pebbles() -> void:
+	if not is_inside_tree():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4321
+	var xfs: Array[Transform3D] = []
+	for c in 190:
+		var dir := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+		var cluster := rng.randi_range(4, 12)
+		for i in cluster:
+			var d := (dir + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * 0.035).normalized()
+			# Ground height from the density field (no physics needed yet).
+			var r := _surface_radius(d)
+			var p := d * (r - 0.05)
+			if is_foundation_point(to_global(p)):
+				continue
+			var size := rng.randf_range(0.18, 0.85) * (1.8 if i == 0 else 1.0)
+			var up := d
+			var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.FORWARD).normalized()
+			var b := Basis(side, up, side.cross(up)).rotated(up, rng.randf() * TAU).scaled(Vector3.ONE * size)
+			xfs.append(Transform3D(b, p))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var sphere := SphereMesh.new()
+	sphere.radius = 1.0
+	sphere.height = 2.0
+	sphere.radial_segments = 10
+	sphere.rings = 6
+	mm.mesh = sphere
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+		_pebble_pos.append(xfs[i].origin)
+	_pebble_xf = xfs
+	_pebbles = MultiMeshInstance3D.new()
+	_pebbles.name = "Pebbles"
+	_pebbles.multimesh = mm
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/pebble.gdshader")
+	_pebbles.material_override = mat
+	add_child(_pebbles)
+
+
+func _surface_radius(dir: Vector3) -> float:
+	# March the base density along the ray (craters + noise included).
+	var near := _craters_near(dir * radius - Vector3.ONE * CHUNK * VOXEL * 0.5)
+	var r := radius + 4.0
+	while r > radius - 8.0:
+		if _base_density(dir * r, near) < 0.0:
+			return r
+		r -= 0.25
+	return radius
+
+
+func _clear_pebbles(c: Vector3, r: float) -> void:
+	if _pebbles == null:
+		return
+	for i in _pebble_pos.size():
+		if _pebble_pos[i].distance_to(c) < r:
+			_pebbles.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), _pebble_pos[i]))
+			_pebble_pos[i] = Vector3(1e6, 1e6, 1e6)
 
 
 # --- Density field ---------------------------------------------------------------
