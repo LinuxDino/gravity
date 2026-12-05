@@ -12,7 +12,10 @@ const SOUNDS := {
 	"collapse": preload("res://audio/sfx/collapse.wav"),
 	"boom": preload("res://audio/sfx/kenney/lowFrequency_explosion_000.ogg"),
 	"pop": preload("res://audio/sfx/pop.wav"),
+	"grab": preload("res://audio/sfx/kenney/forceField_000.ogg"),
 }
+## Camera shake strength (at the source) per sound.
+const SHAKE := {"collapse": 1.0, "boom": 0.8, "pop": 0.6, "break": 0.12, "rumble": 0.3}
 const VOLUME := {"collapse": 6.0, "pop": 4.0, "rumble": 4.0, "gulp": 0.0, "break": -2.0}
 const LAYER_DUST: Array[Color] = [Color(0.75, 0.65, 0.7), Color(1.0, 0.5, 0.2), Color(0.3, 0.9, 1.0)]
 
@@ -65,6 +68,11 @@ func play_at(sound: String, pos: Vector3) -> void:
 	p.global_position = pos
 	p.play()
 	p.finished.connect(p.queue_free)
+	if SHAKE.has(sound):
+		var lp := get_tree().get_first_node_in_group("local_player") as Player
+		if lp:
+			var falloff := clampf(1.0 - lp.global_position.distance_to(pos) / 80.0, 0.0, 1.0)
+			lp.add_shake(float(SHAKE[sound]) * falloff)
 
 
 ## Dust burst when a tile breaks (local, every peer runs it from the signal).

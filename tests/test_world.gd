@@ -31,6 +31,12 @@ func test_horizon_respawns_player() -> void:
 	p.global_position = hole.global_position + Vector3(0.5, 0, 0)
 	await tree.physics_frame
 	await tree.physics_frame
+	await tree.physics_frame
+	assert_true(p.spaghetti, "being stretched")
+	var t := 0
+	while not got[0] and t < 400:
+		await tree.process_frame
+		t += 1
 	assert_true(got[0], "spaghettified")
 	assert_true(p.global_position.distance_to(p.spawn_point) < 1.0, "back at spawn")
 	Net.end_session()

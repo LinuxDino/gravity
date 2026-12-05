@@ -143,6 +143,9 @@ properties/6/replication_mode = 1
 properties/7/path = NodePath(".:jetting")
 properties/7/spawn = true
 properties/7/replication_mode = 2
+properties/8/path = NodePath(".:spaghetti")
+properties/8/spawn = true
+properties/8/replication_mode = 2
 
 [node name="Player" type="CharacterBody3D"]
 floor_max_angle = 0.9

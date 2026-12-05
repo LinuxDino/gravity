@@ -22,6 +22,8 @@ const AVATAR_LAYER := 2
 @export var mining: bool = false
 @export var beam_end: Vector3 = Vector3.ZERO
 @export var jetting: bool = false
+## Being stretched into spaghetti (synced so friends can laugh).
+@export var spaghetti: bool = false
 ## Name of the rock this player carries ("" = none). Set by the host.
 var held_rock_name: String = ""
 
@@ -40,6 +42,10 @@ var jetpack_fuel: float = 3.0
 var spawn_point: Vector3 = Vector3.ZERO
 var up: Vector3 = Vector3.UP
 var time_dilation: float = 1.0
+var _shake: float = 0.0
+var _spaghetti_t: float = 0.0
+var _spaghetti_dir: Vector3 = Vector3.UP
+var _flame: GPUParticles3D
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
@@ -59,6 +65,7 @@ func _ready() -> void:
 	($Avatar/Backpack/Jet as AudioStreamPlayer3D).stream = jet_stream
 	collision_layer = 2
 	collision_mask = 1
+	_build_flame()
 	_apply_color()
 	if is_local():
 		add_to_group("local_player")
@@ -102,6 +109,22 @@ func _process(delta: float) -> void:
 		vmat.emission_energy_multiplier = lerpf(vmat.emission_energy_multiplier, 2.5 if talking else 0.4, 10.0 * delta)
 	avatar.get_node("Helmet").position.y = 1.65 + (sin(t * 22.0) * 0.03 if talking else 0.0)
 	head.rotation.x = look_pitch
+	if _flame:
+		_flame.emitting = jetting
+	# Spaghettification: stretch toward the hole.
+	var stretch := 1.0
+	if spaghetti:
+		stretch = 1.0 + 4.0 * clampf(_spaghetti_t / 0.8, 0.0, 1.0)
+		_spaghetti_t += delta
+	else:
+		_spaghetti_t = 0.0
+	avatar.scale = Vector3(1.0 / sqrt(stretch), stretch, 1.0 / sqrt(stretch))
+	if is_local():
+		camera.fov = 75.0 + (stretch - 1.0) * 18.0
+		_shake = move_toward(_shake, 0.0, delta * 1.5)
+		var s := _shake * _shake * 0.6
+		camera.h_offset = randf_range(-s, s)
+		camera.v_offset = randf_range(-s, s)
 	var jet := $Avatar/Backpack/Jet as AudioStreamPlayer3D
 	if jetting and not jet.playing:
 		jet.play()
@@ -118,6 +141,42 @@ func _unhandled_input(event: InputEvent) -> void:
 		_look(Vector2(mm.relative.x, mm.relative.y) * mouse_sensitivity)
 	elif event.is_action_pressed("voice_mute"):
 		voice.muted = not voice.muted
+
+
+func add_shake(amount: float) -> void:
+	_shake = clampf(_shake + amount, 0.0, 1.5)
+
+
+func _build_flame() -> void:
+	_flame = GPUParticles3D.new()
+	_flame.amount = 40
+	_flame.lifetime = 0.35
+	_flame.local_coords = false
+	_flame.emitting = false
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3.DOWN
+	pm.spread = 12.0
+	pm.initial_velocity_min = 5.0
+	pm.initial_velocity_max = 8.0
+	pm.gravity = Vector3.ZERO
+	pm.scale_min = 0.5
+	pm.scale_max = 0.9
+	var g := Gradient.new()
+	g.set_color(0, Color(1.0, 0.85, 0.5, 1.0))
+	g.set_color(1, Color(1.0, 0.3, 0.05, 0.0))
+	var ramp := GradientTexture1D.new()
+	ramp.gradient = g
+	pm.color_ramp = ramp
+	_flame.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.35, 0.35)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/trail_particle.gdshader")
+	m.set_shader_parameter("energy", 4.0)
+	q.material = m
+	_flame.draw_pass_1 = q
+	_flame.position = Vector3(0, -0.4, 0.05)
+	$Avatar/Backpack.add_child(_flame)
 
 
 func aim_direction() -> Vector3:
@@ -144,6 +203,8 @@ func _physics_process(delta: float) -> void:
 		_look(stick * stick_sensitivity * delta)
 
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if spaghetti:
+		input = Vector2.ZERO
 	var basis_now := global_transform.basis
 	var wish := (basis_now.x * input.x + basis_now.z * input.y)
 	wish = (wish - up * wish.dot(up)).normalized() * input.length()
@@ -185,10 +246,18 @@ func _align_to_up(delta: float) -> void:
 
 
 func _check_horizon() -> void:
-	for src in get_tree().get_nodes_in_group(Gravity.GROUP):
-		if src is BlackHole and (src as BlackHole).active and (src as BlackHole).distance_to_horizon(global_position) < 0.3:
+	if spaghetti:
+		if _spaghetti_t > 0.9:
+			spaghetti = false
 			respawn()
 			spaghettified.emit(self)
+		return
+	for src in get_tree().get_nodes_in_group(Gravity.GROUP):
+		var hole := src as BlackHole
+		if hole and hole.active and hole.distance_to_horizon(global_position) < maxf(0.3, hole.horizon_radius * 0.6):
+			spaghetti = true
+			_spaghetti_t = 0.0
+			add_shake(0.8)
 			return
 
 

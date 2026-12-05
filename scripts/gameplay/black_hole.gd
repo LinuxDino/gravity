@@ -39,8 +39,18 @@ var _feed_glow: float = 0.0
 @onready var _light: OmniLight3D = $DiskLight
 
 
+var _hum: AudioStreamPlayer3D
+
+
 func _ready() -> void:
 	add_to_group(Gravity.GROUP)
+	_hum = AudioStreamPlayer3D.new()
+	var st: AudioStreamOggVorbis = load("res://audio/sfx/kenney/spaceEngineLow_002.ogg")
+	st.loop = true
+	_hum.stream = st
+	_hum.unit_size = 10.0
+	_hum.volume_db = -4.0
+	add_child(_hum)
 	visible = active
 	_apply_size()
 	_apply_quality(Settings.quality)
@@ -48,6 +58,12 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _hum and DisplayServer.get_name() != "headless":
+		if visible and not _hum.playing:
+			_hum.play()
+		elif not visible and _hum.playing:
+			_hum.stop()
+		_hum.pitch_scale = clampf(1.2 / sqrt(maxf(mass, 0.05)), 0.4, 2.0)
 	if active and evaporates and multiplayer.is_server():
 		mass += Balance.evaporation_rate(mass) * delta
 		if mass < Balance.POP_MASS:

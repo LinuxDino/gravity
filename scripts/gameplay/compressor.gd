@@ -26,6 +26,19 @@ const COLLAPSE_TIME := 3.0
 @onready var ring: Node3D = $Ring
 
 
+func _ready() -> void:
+	var hum := AudioStreamPlayer3D.new()
+	var st: AudioStreamOggVorbis = load("res://audio/sfx/kenney/spaceEngineLow_000.ogg")
+	st.loop = true
+	hum.stream = st
+	hum.unit_size = 4.0
+	hum.volume_db = -10.0
+	hum.name = "Hum"
+	core.add_child(hum)
+	if DisplayServer.get_name() != "headless":
+		hum.play()
+
+
 func density() -> float:
 	return clampf(mass_fed / maxf(target_mass, 0.001), 0.0, 1.0)
 
@@ -60,6 +73,7 @@ func _process(delta: float) -> void:
 			core.scale = Vector3.ONE * s
 			core_light.light_energy = 1.0 + d * 5.0
 			core.set_instance_shader_parameter("heat", d)
+			($Core/Hum as AudioStreamPlayer3D).pitch_scale = 0.7 + d * 0.9
 			label.text = "COMPRESSOR CORE\nDENSITY %d%%\n%s" % [int(d * 100.0), _quip(d)]
 		State.COLLAPSING:
 			_collapse_t += delta
@@ -71,6 +85,7 @@ func _process(delta: float) -> void:
 				state = State.DONE
 				collapsed.emit()
 		State.DONE:
+			($Core/Hum as AudioStreamPlayer3D).stop()
 			core.visible = false
 			core_light.light_energy = 0.0
 			label.text = "COMPRESSOR CORE\nOUTPUT: ONE (1) BLACK HOLE\nKEEP IT FED"

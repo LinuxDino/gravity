@@ -193,6 +193,8 @@ func _set_holding(peer: int, rock_name: String) -> void:
 	var p := player_by_peer(peer)
 	if p:
 		p.held_rock_name = rock_name
+		if rock_name != "":
+			effects.play_at("grab", p.global_position)
 
 
 # --- Rocks -------------------------------------------------------------------

@@ -26,13 +26,14 @@ The vision changed on 2026-12-05 (planet start, first person, Dyson sphere). See
 - [x] Time-dilation pitch near a test black hole (playback rate = (speaker/listener dilation)^1.5)
 - **Gate:** voice is clear and synced. If not → switch to the Unity fallback now.
 
-## M3 — Planet prototype ("is destroying a planet fun?")
-- [ ] First-person controller on a sphere: walk, jump, jetpack (controller feel)
-- [ ] Destructible layered planet (crust / mantle / core), choose the tech (see `TECH_DECISIONS.md`)
-- [ ] Mining tool: dig chunks out, pick them up, carry and throw them
-- [ ] Compressor core: feed it, density meter, **collapse into a black hole**
-- [ ] Hole on the planet: gravity pull, evaporation over time, feeding by hand
-- [ ] Basic sounds
+## M3 — Planet prototype ("is destroying a planet fun?") — built, waiting for playtest
+- [x] First-person controller on a sphere: walk, jump, jetpack (with flame + sound)
+- [x] Destructible layered planet (crust / mantle / deep core): cube-sphere tiles, option B from `TECH_DECISIONS.md`
+- [x] Snack-o-Matic multi-tool: mining beam, tractor grab/carry, throw (beams visible to everyone)
+- [x] Compressor core: feed it, density meter, silly quips, **collapse into a black hole**
+- [x] Hole above the planet: gravity pull, Hawking-style evaporation, feeding, pop + refund, spaghettification
+- [x] Basic sounds (Kenney CC0 + procedural), music, camera shake
+- [x] UI pass: Kenney theme, fonts, HUD objective panel, crosshair, menu with live black hole
 - **Gate:** the first 30 minutes (Acts 0–1) are fun solo, more fun with a friend.
 
 ## M4 — Eat the Planet (Act 2)
