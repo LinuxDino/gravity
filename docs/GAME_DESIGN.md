@@ -66,8 +66,18 @@ Progression of feeding methods, from hands-on to automated:
 - Everything can either be fed to the hole (mass) or used to build (progress). That choice is the core tension.
 - **Energy:** early from solar/fuel; after the hole from accretion collectors; later from the Dyson sphere.
 
+### Ores, crafting and conveyors (Acts 1–3)
+- **Ore deposits:** copper sits near the surface (green patina mounds you can spot from afar), gold is deeper (a few glinting outcrops hint it exists). Drilling inside a deposit spits ore chunks instead of plain rock.
+- **Workbench:** walk up and press Interact. Hand-crafts wire (copper), plates, wired circuits, thrusters and **Research Data** (gold + crystal). The Fabricator keeps auto-crafting ship parts; the Workbench is the manual, player-driven side.
+- **Conveyors:** click a start, then an end; placement chains. Ends snap to other belts, cannon hoppers, miners and the compressor. Raise/lower (R/F, D-pad) makes ramps. Rocks ride along and drop into whatever the belt feeds. Loose rocks near a belt's start get sucked on (miner output, thrown rocks).
+
+### Skill tree and achievements
+- **Skill tree (team-wide):** Mining (Mining Beam, Prospector, Big Bore, Turbo Miners), Mobility (Jetpack, Moon Boots, Ship Thrusters, Tractor), Industry (Greased Belts, Overclock, Mega Magnets), Science (Lab Rat, Hole Whisperer, Snack Science). Costs mix materials and **Research Data**.
+- **Research Data:** milestones pay it out (hole born, quake, ship, planet eaten, Dyson sphere, mergers) and gold turns into it at the Workbench. The tree carries over into the next universe.
+- **Achievements (per player):** 17 badges from "Snack Attack" to "The Big Bang", saved locally; Steam achievements once there's a real app ID.
+
 ### Ship (Act 3+)
-- Small co-op ship, first-person cockpit or flying in your suit near it.
+- Co-op ship (~15 m) with a real interior: the pilot sits on a raised deck under the bubble canopy with a dash (speed, hole distance, altitude/crew screens), stick and throttle; three passengers ride in the cabin behind.
 - Upgrades: thrust, tractor beam strength, cargo, shielding against tidal forces.
 - Big objects need several players pulling together.
 
@@ -88,9 +98,10 @@ Each step changes the hole's size, disk brightness, lensing strength and the mus
 - Left stick: move · Right stick: look
 - A: jump / jetpack · B: crouch
 - RT: use tool (mine / beam) · LT: secondary (throw / aim)
-- RB / LB: switch tool · Y: interact / build · X: carry / drop
-- D-pad: build menu, ping
-- Keyboard + mouse: WASD, mouse look, LMB/RMB tools, E interact, Tab build menu.
+- RB / LB: switch tool / machine · Y: interact (pocket, board, workbench)
+- D-pad up: build menu · D-pad left/right: emotes, or lower/raise a conveyor while building
+- Start: pause (skill tree, achievements, settings)
+- Keyboard + mouse: WASD, mouse look, LMB/RMB tools, E interact, Tab build menu, R/F raise/lower conveyors.
 
 ## Tone and humor
 - **A bit silly.** The universe is pretty and the physics is real, but the people in it are goofy. Silly snack names, the hole reacting to what it eats, funny deaths (spaghettification, getting yeeted into orbit), playful UI text.

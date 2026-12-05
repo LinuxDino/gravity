@@ -72,3 +72,15 @@ The vision changed on 2026-12-05 (planet start, first person, Dyson sphere). See
 - [x] Windows + Linux export presets (`tools/export.sh all`)
 - [ ] macOS signing/notarization (needs Dino's Apple Developer account)
 - [ ] Playtests with friends → balance the pacing (all numbers in `scripts/gameplay/balance.gd`)
+
+## M9 — Factory & progression (Dino's playtest batch, Dec 2026) — in progress
+Requested by Dino after the look pass ("looks way better, but continue"). Overrides the
+"one milestone at a time" rule for this batch.
+- [x] Space feels full: decorative asteroid belt + overhead debris ring + far field (MultiMesh, no physics); 44 catchable asteroids
+- [x] Bigger JUNK-01 (1.45x) with a first-person interior: cockpit deck, dash with live screens, stick/throttle, 3 passenger seats, windows, airlock
+- [x] Ore deposits: copper (outcrop mounds + underground) and gold (deep, a few outcrops); ore chunks pocket as copper/gold
+- [x] Workbench: hand-crafting panel (wire, plates, circuits, thrusters, Research Data)
+- [x] Conveyors: two-click chained placement, snapping to belts/cannon hoppers/miners/compressor, raise/lower, ramps, intake funnel
+- [x] Skill tree (4 branches, 14 skills, all with real effects), Research Data from milestones + gold
+- [x] Achievements (17), local per player, Steam hook ready for a real app ID
+- [ ] Dino playtest: belt placement feel on controller, ore balance, skill costs
