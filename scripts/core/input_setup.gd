@@ -87,9 +87,14 @@ static func _key(keycode: Key) -> InputEventKey:
 
 func _init() -> void:
 	register_actions()
+	# Dev/screenshots: show controller glyphs (--dev-pad).
+	if "--dev-pad" in OS.get_cmdline_user_args():
+		using_pad = true
 
 
 func _input(event: InputEvent) -> void:
+	if "--dev-pad" in OS.get_cmdline_user_args():
+		return
 	var pad := using_pad
 	if event is InputEventJoypadButton:
 		pad = true
