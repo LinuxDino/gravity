@@ -25,7 +25,7 @@ const SKILLS := {
 	# --- Mining
 	"mining": {"name": "Mining Beam", "desc": "Drill faster.", "col": 0, "row": 0, "max": 5,
 		"base": {"metal": 6, "crystal": 2}, "req": {}},
-	"prospector": {"name": "Prospector", "desc": "Ore deposits give +65% ore chunks.", "col": 0, "row": 1, "max": 1,
+	"prospector": {"name": "Prospector", "desc": "Deposits give +65% ore.", "col": 0, "row": 1, "max": 1,
 		"base": {"research": 2, "copper": 6}, "req": {"mining": 1}},
 	"big_bore": {"name": "Big Bore", "desc": "Drill hole 30% wider.", "col": 0, "row": 2, "max": 1,
 		"base": {"research": 3, "metal": 10}, "req": {"mining": 2}},
@@ -43,16 +43,16 @@ const SKILLS := {
 	# --- Industry
 	"fast_belts": {"name": "Greased Belts", "desc": "Conveyors run 60% faster.", "col": 2, "row": 0, "max": 1,
 		"base": {"research": 1, "wire": 4}, "req": {}},
-	"overclock": {"name": "Overclock", "desc": "Fabricators and miners work 40% faster.", "col": 2, "row": 1, "max": 1,
+	"overclock": {"name": "Overclock", "desc": "Fabricators and miners +40% speed.", "col": 2, "row": 1, "max": 1,
 		"base": {"research": 3, "circuit": 2}, "req": {"fast_belts": 1}},
 	"mega_magnet": {"name": "Mega Magnets", "desc": "Rock Magnets reach 50% further.", "col": 2, "row": 2, "max": 1,
 		"base": {"research": 3, "copper": 10}, "req": {"overclock": 1}},
 	# --- Science
-	"lab_rat": {"name": "Lab Rat", "desc": "Unlocks bulk Research Data at the workbench.", "col": 3, "row": 0, "max": 1,
+	"lab_rat": {"name": "Lab Rat", "desc": "Bulk Research Data at the Workbench.", "col": 3, "row": 0, "max": 1,
 		"base": {"research": 1, "crystal": 4}, "req": {}},
-	"hole_whisperer": {"name": "Hole Whisperer", "desc": "The black hole evaporates 25% slower.", "col": 3, "row": 1, "max": 1,
+	"hole_whisperer": {"name": "Hole Whisperer", "desc": "The hole evaporates 25% slower.", "col": 3, "row": 1, "max": 1,
 		"base": {"research": 4, "gold": 4}, "req": {"lab_rat": 1}},
-	"snack_science": {"name": "Snack Science", "desc": "Everything you feed the hole counts 25% more.", "col": 3, "row": 2, "max": 1,
+	"snack_science": {"name": "Snack Science", "desc": "Food counts 25% more.", "col": 3, "row": 2, "max": 1,
 		"base": {"research": 6, "gold": 6}, "req": {"hole_whisperer": 1}},
 }
 const BRANCHES: Array[String] = ["Mining", "Mobility", "Industry", "Science"]

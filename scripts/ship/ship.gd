@@ -103,6 +103,14 @@ func seat_transform(index: int) -> Transform3D:
 	return global_transform * Transform3D(Basis.IDENTITY, SEATS[clampi(index, 0, SEATS.size() - 1)])
 
 
+## Distance from a point to the hull's long axis (nose to tail), so you can
+## board from anywhere along the (big) ship, not just its middle.
+func hull_distance(p: Vector3) -> float:
+	var l := to_local(p)
+	var z := clampf(l.z, -5.0 * SCALE, 4.5 * SCALE)
+	return l.distance_to(Vector3(0, 0, z))
+
+
 func exit_point() -> Vector3:
 	return global_transform * EXIT_OFFSET
 

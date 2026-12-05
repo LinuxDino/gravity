@@ -192,6 +192,11 @@ func _on_session_started() -> void:
 				if "--dev-belt-ghost" in OS.get_cmdline_user_args():
 					lp.build.set_active(true)
 					lp.build.index = Balance.BUILD_ORDER.find("belt")).call()
+		if "--dev-rich" in OS.get_cmdline_user_args():
+			var rich := {}
+			for t: String in Inventory.TYPES:
+				rich[t] = 1234 + Inventory.TYPES.find(t) * 1111
+			inventory.from_dict(rich)
 		if "--dev-rocks" in OS.get_cmdline_user_args():
 			(func() -> void:
 				# One rock from each planet layer, side by side in front of spawn.
@@ -274,6 +279,7 @@ func _dev_ship(board: bool = false) -> void:
 		if seat_arg > 0:
 			await get_tree().create_timer(0.3).timeout
 			p.set_vehicle(ships.get_child(0) as Ship, seat_arg)
+			p.seat_yaw = float(_dev_arg("--dev-seat-yaw=", "0"))
 
 
 ## Dev/screenshot shortcut: resources + one of each machine near spawn.
@@ -705,7 +711,7 @@ func request_board() -> void:
 		return
 	for sh: Node in ships.get_children():
 		var ship := sh as Ship
-		if ship.global_position.distance_to(p.global_position) > Balance.BOARD_RANGE:
+		if ship.hull_distance(p.global_position) > Balance.BOARD_RANGE + 2.0:
 			continue
 		var seat := ship.free_seat()
 		if seat < 0:
@@ -805,6 +811,24 @@ func _spawn_building(data: Variant) -> Node:
 	if b is Conveyor and d.has("end"):
 		(b as Conveyor).end_point = d["end"]
 	return b
+
+
+## Remove a machine (build mode + Interact). Half the cost comes back.
+@rpc("any_peer", "call_local", "reliable")
+func request_demolish(building_name: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var p := player_by_peer(_sender())
+	var b := buildings.get_node_or_null(building_name) as Building
+	if p == null or b == null or b.type in Balance.UNREMOVABLE:
+		return
+	if b.global_position.distance_to(p.global_position) > Balance.BUILD_RANGE + 14.0:
+		return
+	var cost: Dictionary = Balance.BUILDINGS[b.type]["cost"]
+	for t: String in cost:
+		inventory.add(t, int(floor(int(cost[t]) * Balance.DEMOLISH_REFUND)))
+	effects.play_at.rpc("deny", b.global_position)
+	b.queue_free()
 
 
 ## Why a belt from a to b can't be placed ("" = fine).
@@ -1281,14 +1305,21 @@ func _on_collapse_started() -> void:
 
 
 func _on_collapsed() -> void:
-	# Host only (Compressor emits on the server).
+	# Host only (Compressor emits on the server). The first hole pays research.
+	stats_add("holes", 1)
+	if upgrades.stat("holes") == 1:
+		_research_note.rpc("hole")
 	_activate_hole.rpc(compressor.intake_point() + compressor.global_basis.y * Balance.HOLE_HOVER_HEIGHT,
 		Balance.HOLE_START_MASS)
 
 
 @rpc("authority", "call_local", "reliable")
+func _research_note(what: String) -> void:
+	_research_reward(what)
+
+
+@rpc("authority", "call_local", "reliable")
 func _activate_hole(pos: Vector3, start_mass: float) -> void:
-	_research_reward("hole")
 	hole.global_position = pos
 	hole.mass = start_mass
 	hole.active = true
@@ -1323,6 +1354,13 @@ func _process(delta: float) -> void:
 		_smoke_mine()
 	if _smoke_seconds > 0.0 and "--smoke-board" in OS.get_cmdline_user_args():
 		_smoke_board()
+	if _smoke_seconds > 0.0 and "--smoke-stock" in OS.get_cmdline_user_args() and not has_meta("smoke_stocked") and multiplayer.is_server():
+		set_meta("smoke_stocked", true)
+		inventory.from_dict({"rock": 200, "metal": 80, "crystal": 30, "copper": 20, "gold": 10, "wire": 4})
+		_next_building_id += 1
+		building_spawner.spawn({"id": _next_building_id, "type": "workbench", "pos": ground_point(Vector3(0.3, 1, 0.3))})
+	if _smoke_seconds > 0.0 and "--smoke-factory" in OS.get_cmdline_user_args():
+		_smoke_factory()
 	if _smoke_seconds > 0.0:
 		_smoke_seconds -= delta
 		_smoke_tick -= delta
@@ -1343,6 +1381,22 @@ func _smoke_mine() -> void:
 	p.global_position = planet.surface_point(Vector3(-0.4, 1, 0.35), 1.0)
 	p.look_pitch = -1.3
 	Input.action_press("tool_primary")
+
+
+## Smoke test (client): walk to the host's workbench, craft wire, lay a belt, buy a skill.
+func _smoke_factory() -> void:
+	var p := get_tree().get_first_node_in_group("local_player") as Player
+	if p == null or p.has_meta("smoke_factory") or buildings.get_child_count() == 0:
+		return
+	p.set_meta("smoke_factory", true)
+	var bench := buildings.get_child(0) as Node3D
+	p.global_position = bench.global_position + bench.global_position.normalized() * 1.2
+	await get_tree().create_timer(0.6).timeout
+	request_craft.rpc_id(1, "wire")
+	var a := ground_point(Vector3(0.36, 1, 0.3)) + ground_point(Vector3(0.36, 1, 0.3)).normalized() * 0.6
+	var b := ground_point(Vector3(0.36, 1, 0.38)) + ground_point(Vector3(0.36, 1, 0.38)).normalized() * 0.6
+	request_belt.rpc_id(1, a, b)
+	request_upgrade.rpc_id(1, "mining")
 
 
 ## Smoke test: get in the host's ship and fly forward.
@@ -1382,4 +1436,10 @@ func _print_smoke_report() -> void:
 		"compressor_mass": compressor.mass_fed,
 		"ship_pos": SaveGame.vec_to_array(ships.get_child(0).global_position) if ships.get_child_count() > 0 else [],
 		"pilot": (ships.get_child(0) as Ship).pilot_id if ships.get_child_count() > 0 else 0,
+		"inv": inventory.to_dict(),
+		"mining": upgrades.level("mining"),
+		"skills": upgrades.skills,
+		"stats": upgrades.stats,
+		"belts": buildings.get_children().filter(func(n: Node) -> bool: return n is Conveyor).map(
+			func(n: Node) -> Array: return SaveGame.vec_to_array((n as Conveyor).end_point)),
 	}))

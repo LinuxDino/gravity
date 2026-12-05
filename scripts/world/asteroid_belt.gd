@@ -9,9 +9,11 @@ const BELT_SHADER := preload("res://shaders/belt_rock.gdshader")
 ## [count, inner radius, outer radius, thickness, min size, max size, spin rad/s, tilt x, tilt z]
 ## thickness < 0 = a spherical shell (rocks in every direction) instead of a flat band.
 const RINGS: Array = [
-	[2600, 150.0, 290.0, 14.0, 0.6, 6.5, 0.004, 0.18, 0.0],   # main belt (the real asteroids orbit here)
-	[1100, 90.0, 125.0, 6.0, 0.4, 2.6, 0.011, 1.05, 0.35],   # debris ring arcing over the spawn
-	[700, 330.0, 520.0, -1.0, 2.0, 11.0, 0.002, 0.0, 0.0],   # sparse far field all around
+	# Big rocks stay OUT of flying/tractor range (the real, catchable asteroids
+	# orbit at 170-250 m); anything near you is dust-sized so it never looks catchable.
+	[2400, 290.0, 440.0, 18.0, 1.5, 11.0, 0.003, 0.18, 0.0],  # outer belt behind the real one
+	[1400, 95.0, 140.0, 6.0, 0.1, 0.55, 0.011, 1.05, 0.35],   # dusty debris ring arcing over the spawn
+	[700, 470.0, 680.0, -1.0, 3.0, 16.0, 0.002, 0.0, 0.0],    # sparse far field all around
 ]
 
 

@@ -179,7 +179,7 @@ func _hits_ground() -> bool:
 
 func near_ship() -> Ship:
 	for s: Node in get_tree().get_nodes_in_group("ships"):
-		if (s as Node3D).global_position.distance_to(player.global_position) < Balance.BOARD_RANGE:
+		if (s as Ship).hull_distance(player.global_position) < Balance.BOARD_RANGE:
 			return s
 	return null
 

@@ -25,20 +25,50 @@ func host_tick(delta: float) -> void:
 	if working and _t <= 0.0:
 		_t = Balance.MINER_INTERVAL / (w.upgrades.mult("turbo_miner", 1.6) * w.upgrades.mult("overclock", 1.4))
 		planet.dig(target, Balance.MINER_RADIUS_DIG)
+	_lift_rocks(w)
 
 
-## Belts start beside the miner: rocks it spits out get sucked onto them.
-var _home: Vector3 = Vector3.INF
-
-
+## Belts start on the ground beside the shaft (stays put while the miner sinks
+## and after loads). A miner with a belt there lifts its rocks up onto it.
 func belt_port(ends: bool) -> Vector3:
 	if ends:
 		return Vector3.INF
-	if _home == Vector3.INF:
-		_home = global_position
+	var w := world()
 	var up := surface_up()
 	var side := up.cross(Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD).normalized()
-	return _home + side * 2.2 + up * 0.4
+	var beside := global_position + side * 2.4
+	if w == null:
+		return beside + up * 0.6
+	return w.ground_point((beside - w.planet.global_position).normalized()) + up * 0.6
+
+
+func _belt_at_port() -> Conveyor:
+	var port := belt_port(false)
+	for b: Node in get_tree().get_nodes_in_group("buildings"):
+		var c := b as Conveyor
+		if c and c.global_position.distance_to(port) < 1.0:
+			return c
+	return null
+
+
+## Elevator: rocks down in the shaft pop up onto the belt start.
+func _lift_rocks(w: World) -> void:
+	var belt := _belt_at_port()
+	if belt == null:
+		return
+	var up := surface_up()
+	var surface_r := (belt.global_position - w.planet.global_position).length() - 0.8
+	for n: Node in w.rocks.get_children():
+		var r := n as Rock
+		if r == null or r.holder != 0:
+			continue
+		var rp := r.global_position
+		if rp.distance_to(global_position) > 6.0:
+			continue
+		if (rp - w.planet.global_position).length() > surface_r:
+			continue  # already up top
+		r.global_position = belt.global_position + up * 0.7
+		r.linear_velocity = Vector3.ZERO
 
 
 func _build_visuals() -> void:

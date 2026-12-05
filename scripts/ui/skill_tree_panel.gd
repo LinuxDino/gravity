@@ -23,8 +23,8 @@ const ICONS := {
 	"snack_science": preload("res://assets/icons/portal_lorc.svg"),
 }
 const BRANCH_COLORS: Array[Color] = [Color("#FF7A1A"), Color("#4CD3FF"), Color("#FFD15C"), Color("#C9A7FF")]
-const CARD := Vector2(250, 202)
-const ROW_GAP := 6
+const CARD := Vector2(256, 166)
+const ROW_GAP := 14
 
 var _cards: Dictionary = {}  ## key -> {card, button, pips, cost, state}
 var _lines: Control
@@ -107,9 +107,11 @@ func _card(key: String, info: Dictionary) -> Control:
 	desc.max_lines_visible = 2
 	v.add_child(desc)
 	var cost := UIKit.label("", "SmallLabel")
+	cost.visible = false  # folded into the button label (keeps cards short)
 	v.add_child(cost)
 	var b := UIKit.button("Unlock", "secondary", 32)
-	b.add_theme_font_size_override("font_size", 15)
+	b.add_theme_font_size_override("font_size", 13)
+	b.clip_text = true
 	b.pressed.connect(func() -> void:
 		var w := get_tree().get_first_node_in_group("world") as World
 		if w:
@@ -149,14 +151,13 @@ func refresh(w: World) -> void:
 			parts.append("%d %s" % [int(cost[r]), r])
 			if w.inventory.amount(r) < int(cost[r]):
 				afford = false
-		cost_l.text = "Cost: " + ", ".join(parts)
-		cost_l.add_theme_color_override("font_color", UIKit.TEXT_2 if afford else UIKit.BAD)
+		var price := "  ·  ".join(parts)
 		if blocker != "":
 			b.text = blocker
 			b.disabled = true
 			card.modulate = Color(1, 1, 1, 0.5)
 		else:
-			b.text = "Unlock" if afford else "Can't afford"
+			b.text = price
 			b.disabled = not afford
 			card.modulate = Color(1, 1, 1, 1)
 	_lines.queue_redraw()
@@ -180,6 +181,12 @@ func _draw_lines() -> void:
 			else:
 				var mid_y := (p0.y + p1.y) * 0.5
 				_lines.draw_polyline(PackedVector2Array([p0, Vector2(p0.x, mid_y), Vector2(p1.x, mid_y), p1]), col, 4.0, true)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		back.emit()
+		get_viewport().set_input_as_handled()
 
 
 func focus_first() -> void:

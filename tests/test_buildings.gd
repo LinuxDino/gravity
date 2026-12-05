@@ -168,3 +168,74 @@ func test_conveyor_carries_a_rock_into_a_cannon_hopper() -> void:
 	assert_true(best < Balance.CANNON_INTAKE + 0.5, "rock reached the hopper (closest %.2f m)" % best)
 	assert_true(fired, "the cannon (or belt end) launched it")
 	Net.end_session()
+
+
+func test_miner_to_belt_to_cannon_feeds_the_compressor() -> void:
+	Net.prepare_solo()
+	var w := spawn("res://scenes/world.tscn") as World
+	for i in 5:
+		await tree.process_frame
+	var p := w.players.get_child(0) as Player
+	w.inventory.from_dict({"rock": 300, "metal": 80, "wire": 20})
+	var spot := w.ground_point(Vector3(0.38, 1, 0.16))
+	p.global_position = spot + spot.normalized() * 1.5
+	w.request_build("cannon", w.ground_point(Vector3(0.35, 1, 0.24)))
+	w.request_build("miner", w.ground_point(Vector3(0.41, 1, 0.14)))
+	for i in 3:
+		await tree.physics_frame
+	var cannon: SnackCannon = null
+	var miner: AutoMiner = null
+	for b: Node in w.buildings.get_children():
+		if b is SnackCannon:
+			cannon = b
+		elif b is AutoMiner:
+			miner = b
+	assert_true(cannon != null and miner != null, "cannon + miner built")
+	# Let the miner sink a bit first (the port must stay at the surface).
+	for i in 60:
+		await tree.physics_frame
+	var start := miner.belt_port(false)
+	var end := cannon.belt_port(true)
+	var surf := (w.ground_point(start.normalized()) - w.planet.global_position).length()
+	assert_true(absf((start - w.planet.global_position).length() - surf - 0.6) < 0.3, "port sits on the surface")
+	assert_eq(w.belt_problem(start, end, p.global_position), "", "belt from miner to cannon is placeable (len %.1f)" % start.distance_to(end))
+	w.request_belt(start, end)
+	var fed0 := w.compressor.mass_fed
+	for i in 900:
+		await tree.physics_frame
+		if w.compressor.mass_fed > fed0:
+			break
+	assert_true(w.compressor.mass_fed > fed0, "miner rocks rode the belt, the cannon fired them into the core (%.2f)" % w.compressor.mass_fed)
+	Net.end_session()
+
+
+func test_removing_a_machine_refunds_half_and_protects_story_buildings() -> void:
+	Net.prepare_solo()
+	var w := spawn("res://scenes/world.tscn") as World
+	for i in 5:
+		await tree.process_frame
+	var p := w.players.get_child(0) as Player
+	w.inventory.from_dict({"rock": 100, "metal": 60})
+	var spot := w.ground_point(Vector3(0.3, 1, 0.3))
+	p.global_position = spot + spot.normalized() * 1.5
+	w.request_build("workbench", w.ground_point(Vector3(0.3, 1, 0.36)))
+	w.request_build("launchpad", w.ground_point(Vector3(0.22, 1, 0.42)))
+	for i in 3:
+		await tree.physics_frame
+	var bench: Building = null
+	var pad: Building = null
+	for b: Node in w.buildings.get_children():
+		if b is Workbench:
+			bench = b
+		elif b is LaunchPad:
+			pad = b
+	assert_true(bench != null and pad != null, "built both")
+	var rock_before := w.inventory.rock
+	w.request_demolish(String(bench.name))
+	await tree.physics_frame
+	assert_true(not is_instance_valid(bench) or bench.is_queued_for_deletion(), "bench removed")
+	assert_eq(w.inventory.rock, rock_before + 5, "half the rock back (10 -> 5)")
+	w.request_demolish(String(pad.name))
+	await tree.physics_frame
+	assert_true(is_instance_valid(pad) and not pad.is_queued_for_deletion(), "launch pad can't be removed")
+	Net.end_session()

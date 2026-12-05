@@ -57,6 +57,10 @@ func _select(i: int) -> void:
 		_ghost = null
 
 
+## Building under the crosshair that Interact would remove (null = none).
+var remove_target: Building = null
+
+
 func _process(_delta: float) -> void:
 	if not player.is_local() or _world() == null:
 		return
@@ -65,7 +69,11 @@ func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("build_menu"):
 		set_active(not active)
 	if not active:
+		remove_target = null
 		return
+	remove_target = _aimed_building(_world())
+	if remove_target and Input.is_action_just_pressed("interact"):
+		_world().request_demolish.rpc_id(1, String(remove_target.name))
 	if Input.is_action_just_pressed("build_next"):
 		_select(index + 1)
 	elif Input.is_action_just_pressed("build_prev"):
@@ -189,3 +197,37 @@ func _belt_cancel_or_exit() -> void:
 			_belt_start = Vector3.INF
 		else:
 			set_active(false)
+
+
+
+## The building the player is pointing at (rays to belts use the whole segment).
+func _aimed_building(w: World) -> Building:
+	var from := player.camera.global_position
+	var dir := player.aim_direction()
+	var best: Building = null
+	var best_d := 1.8
+	for n: Node in w.buildings.get_children():
+		var b := n as Building
+		if b == null or b.is_queued_for_deletion() or b.type in Balance.UNREMOVABLE:
+			continue
+		var p := b.global_position + b.surface_up() * 1.0
+		if b is Conveyor:
+			# Closest point on the belt to the aim ray (sampled; belts are short).
+			var c := b as Conveyor
+			var bd := INF
+			for i in 9:
+				var q := c.global_position.lerp(c.end_point, i / 8.0)
+				var t := maxf((q - from).dot(dir), 0.0)
+				bd = minf(bd, (from + dir * t).distance_to(q))
+			if bd < best_d and from.distance_to(c.global_position) < Balance.BUILD_RANGE + 6.0:
+				best_d = bd
+				best = b
+			continue
+		var t2 := (p - from).dot(dir)
+		if t2 < 0.0 or t2 > Balance.BUILD_RANGE:
+			continue
+		var d := (from + dir * t2).distance_to(p)
+		if d < best_d:
+			best_d = d
+			best = b
+	return best

@@ -25,9 +25,9 @@ static func build(parent: Node3D, s: float) -> Dictionary:
 	root.name = "Cabin"
 	parent.add_child(root)
 	var m := ShipModel.default_materials()
-	var inner := (m["painted"] as StandardMaterial3D).duplicate() as StandardMaterial3D
-	inner.cull_mode = BaseMaterial3D.CULL_FRONT
-	inner.roughness = 0.7
+	var inner := ShaderMaterial.new()
+	inner.shader = preload("res://shaders/cabin_shell.gdshader")
+	inner.set_shader_parameter("hull_scale", s)
 	# Shell: hull rings at 94 %, cream walls, graphite lower band, orange waist stripe.
 	var rings: Array = []
 	for r: Array in ShipModel.HULL:
@@ -100,14 +100,18 @@ static func build(parent: Node3D, s: float) -> Dictionary:
 	plate.position = Vector3(0, FLOOR_Y + 2.45, 4.32)
 	plate.rotation.y = PI
 	root.add_child(plate)
-	# Side wall panels with fake windows (deep blue glass + a cyan rim).
+	# Portholes: real holes through cabin + hull (shaders), clear glass, cyan rims.
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color(0.6, 0.85, 1.0, 0.12)
+	glass.roughness = 0.05
+	glass.metallic = 0.5
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for side: float in [-1.0, 1.0]:
-		for k in 3:
-			var z := -1.6 + k * 1.6
-			var wpos := Vector3(side * 2.3, 0.25, z)
-			var win := _mi(root, _cyl(0.32, 0.32, 0.06), _glow(Color(0.05, 0.08, 0.2), 1.0), wpos, Vector3(0, 0, PI / 2))
-			win.rotation.z = PI / 2
-			_mi(root, _torus(0.3, 0.38), _glow(CYAN, 1.5), wpos, Vector3(0, 0, PI / 2))
+		for hz: float in [-0.4, 0.6]:
+			var wpos := Vector3(side * 1.79, 0.2, hz) * s
+			_mi(root, _cyl(0.19 * s, 0.19 * s, 0.02), glass, wpos, Vector3(0, 0, PI / 2))
+			_mi(root, _torus(0.19 * s, 0.25 * s), _glow(CYAN, 1.2), wpos + Vector3(-side * 0.04, 0, 0), Vector3(0, 0, PI / 2))
 		# Grab rail along the wall.
 		_mi(root, _cyl(0.035, 0.035, 5.2), cream, Vector3(side * 2.15, -0.55, 0.4), Vector3(PI / 2, 0, 0))
 	# Ceiling: a light strip + warm cabin light (no shadows: cheap).

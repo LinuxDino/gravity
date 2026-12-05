@@ -185,9 +185,13 @@ func _build_resources() -> void:
 	wrap.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_res_pill = UIKit.panel("PillPanel")
 	_res_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var h := UIKit.hbox(22)
+	# Two rows at most: raw + ores on top, parts + energy below (6 per row).
+	var h := GridContainer.new()
+	h.columns = 6
+	h.add_theme_constant_override("h_separation", 22)
+	h.add_theme_constant_override("v_separation", 6)
 	_res_pill.add_child(h)
-	for t: String in Inventory.TYPES:
+	for t: String in ["rock", "metal", "crystal", "copper", "gold", "research", "plate", "circuit", "thruster", "wire", "energy"]:
 		var item := UIKit.hbox(8)
 		item.add_child(UIKit.icon(RES_ICONS[t], 26, RES_COLORS[t]))
 		var l := UIKit.label("0", "DataLabel")
@@ -602,6 +606,8 @@ func _update_aim(local: Player) -> void:
 		prompts = [["tool_primary", "Build"], ["build_next", "Next"], ["tool_secondary", "Cancel"]]
 		if local.build.selected_type() == "belt":
 			prompts = [["tool_primary", "Place point"], ["build_raise", "Up"], ["build_lower", "Down"], ["tool_secondary", "Cancel"]]
+		if local.build.remove_target:
+			center = [["interact", "Remove %s (half back)" % Balance.BUILDINGS[local.build.remove_target.type]["name"]]]
 	else:
 		_crosshair.state = tool.aim_state
 		match tool.aim_state:

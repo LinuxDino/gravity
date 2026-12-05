@@ -164,9 +164,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mm := event as InputEventMouseMotion
 		if is_pilot():
 			return # the ship steers with the mouse
-		if vehicle:
-			look_pitch = clampf(look_pitch - mm.relative.y * mouse_sensitivity, -1.45, 1.45)
-			return
 		_look(Vector2(mm.relative.x, mm.relative.y * (-1.0 if Settings.invert_y else 1.0)) * mouse_sensitivity * Settings.mouse_sensitivity)
 	elif event.is_action_pressed("voice_mute"):
 		voice.muted = not voice.muted
@@ -222,6 +219,7 @@ func _build_flame() -> void:
 func set_vehicle(ship: Ship, seat_index: int) -> void:
 	vehicle = ship
 	seat = seat_index
+	seat_yaw = 0.0
 	collision_layer = 0 if ship else 2
 	collision_mask = 0 if ship else 1
 	if ship and seat_index == 0:
@@ -290,7 +288,16 @@ func aim_direction() -> Vector3:
 	return -head.global_basis.z.normalized()
 
 
+## Passengers turn their head inside the seat (the seat itself is fixed).
+var seat_yaw: float = 0.0
+
+
 func _look(delta_look: Vector2) -> void:
+	if vehicle != null:
+		if not is_pilot():
+			seat_yaw = clampf(seat_yaw - delta_look.x, -2.6, 2.6)
+		look_pitch = clampf(look_pitch - delta_look.y, -1.45, 1.45)
+		return
 	rotate_object_local(Vector3.UP, -delta_look.x)
 	look_pitch = clampf(look_pitch - delta_look.y, -1.45, 1.45)
 
@@ -300,12 +307,12 @@ func _physics_process(delta: float) -> void:
 		if not is_instance_valid(vehicle):
 			set_vehicle(null, -1)
 		else:
-			global_transform = vehicle.seat_transform(seat)
+			global_transform = vehicle.seat_transform(seat) * Transform3D(Basis(Vector3.UP, seat_yaw if not is_pilot() else 0.0), Vector3.ZERO)
 			velocity = vehicle.linear_velocity
 			if is_local() and not is_pilot():
 				var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 				if stick != Vector2.ZERO:
-					look_pitch = clampf(look_pitch - stick.y * stick_sensitivity * delta, -1.45, 1.45)
+					_look(stick * stick_sensitivity * Settings.stick_sensitivity * delta)
 			return
 	if not is_local():
 		return

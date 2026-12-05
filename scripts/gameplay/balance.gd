@@ -165,6 +165,10 @@ const CRAFT := {
 	"research_bulk": {"name": "Research Data x3", "in": {"gold": 5, "crystal": 4, "circuit": 1}, "out": {"research": 3}, "unlock": "lab_rat",
 		"desc": "Bulk science. Needs the Lab Rat skill."},
 }
+## Machines you can't remove (story-critical).
+const UNREMOVABLE: Array[String] = ["launchpad", "uplink"]
+## Share of the cost you get back when removing a machine.
+const DEMOLISH_REFUND := 0.5
 ## Conveyors
 const BELT_SPEED := 3.5        ## m/s
 const BELT_MAX_LEN := 12.0
@@ -178,7 +182,8 @@ const WORKBENCH_RANGE := 4.5
 const SHIP_GRAB_RANGE := 45.0
 const SHIP_HOLD_DISTANCE := 10.0
 const SHIP_THROW_SPEED := 45.0
-const BOARD_RANGE := 8.0
+## Distance to the ship's hull axis (Ship.hull_distance), not its center.
+const BOARD_RANGE := 6.0
 ## Tractor "power": rocks heavier than this get carried slower (help each other!).
 const TOOL_POWER := 6.0
 const SHIP_POWER := 120.0
@@ -186,7 +191,7 @@ const SHIP_POWER := 120.0
 const HELPER_POWER := 60.0
 
 # --- Space around the planet (Act 3) ------------------------------------------
-const BELT_COUNT := 44
+const BELT_COUNT := 64
 const BELT_RADIUS_MIN := 170.0
 const BELT_RADIUS_MAX := 250.0
 const BELT_INCLINATION := 0.18

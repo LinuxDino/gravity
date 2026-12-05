@@ -264,7 +264,7 @@ static func _details(parent: Node3D, m: Dictionary, parts: Array[Node3D], junk: 
 	# Portholes (warm glow) for the passengers.
 	for side: float in [-1.0, 1.0]:
 		for z in [-0.4, 0.6]:
-			parts.append(_mi(parent, _torus(0.18, 0.26), m["warm_glow"], Vector3(side * 1.83, 0.35, z), Vector3(0, 0, PI / 2)))
+			parts.append(_mi(parent, _torus(0.18, 0.26), m["warm_glow"], Vector3(side * 1.83, 0.2, z), Vector3(0, 0, PI / 2)))
 	if ghost:
 		return
 	for side: float in [-1.0, 1.0]:
