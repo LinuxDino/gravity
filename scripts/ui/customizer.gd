@@ -115,12 +115,17 @@ func _row(parent: Control, key: String, title: String, count: int) -> void:
 
 
 func _refresh() -> void:
+	# Locked hats can be previewed but you don't wear them in game.
 	_preview.cosmetics = Profile.encode()
 	var c := int(Profile.cosmetics["color"])
 	(_labels["color"] as Label).text = "Team color" if c < 0 else "Color %d" % (c + 1)
 	(_labels["visor"] as Label).text = "Tint %d" % (int(Profile.cosmetics["visor"]) + 1)
 	(_labels["helmet"] as Label).text = Profile.HELMETS[int(Profile.cosmetics["helmet"])]
-	(_labels["hat"] as Label).text = Profile.HATS[int(Profile.cosmetics["hat"])]
+	var hat := int(Profile.cosmetics["hat"])
+	if Profile.hat_unlocked(hat):
+		(_labels["hat"] as Label).text = Profile.HATS[hat]
+	else:
+		(_labels["hat"] as Label).text = "Locked: " + String(Profile.HAT_UNLOCKS[hat])
 
 
 func _process(delta: float) -> void:

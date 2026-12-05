@@ -65,7 +65,7 @@ The vision changed on 2026-12-05 (planet start, first person, Dyson sphere). See
 
 ## M8 — Polish & Steam — in progress
 - [x] Menus, settings (volumes, sensitivity, invert Y, FOV, fullscreen, quality presets), rebinding
-- [ ] Customizer v2: unlockable cosmetics from feeding milestones
+- [x] Customizer v2: hats unlocked by milestones (first black hole, 60% planet, Dyson sphere)
 - [x] Music (2 CC0 ambient tracks) + SFX pass (Kenney CC0 + procedural footsteps/landing)
 - [x] Black hole shader physics pass (temperature profile, beaming, lensing fade)
 - [ ] Steam app ID, achievements, store page, trailer capture (needs a real app ID)

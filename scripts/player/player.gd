@@ -98,7 +98,10 @@ func _ready() -> void:
 	if is_local():
 		add_to_group("local_player")
 		display_name = Net.local_name()
-		cosmetics = Profile.encode()
+		var mine: Dictionary = Profile.cosmetics.duplicate()
+		if not Profile.hat_unlocked(int(mine["hat"])):
+			mine["hat"] = 0
+		cosmetics = JSON.stringify(mine)
 		camera.current = true
 		camera.cull_mask &= ~(1 << (AVATAR_LAYER - 1)) # don't see your own avatar
 		if DisplayServer.get_name() != "headless":

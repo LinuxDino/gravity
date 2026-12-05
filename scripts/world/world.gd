@@ -762,6 +762,13 @@ func _update_energy(delta: float) -> void:
 		inventory.energy = maxi(inventory.energy + units, 0)
 
 
+## Unlock a hat in the local profile; returns a line for the message.
+func _unlock_text(hat: int) -> String:
+	if Profile.unlock_hat(hat):
+		return "\nNew hat unlocked: %s!" % Profile.HATS[hat]
+	return ""
+
+
 # --- Galaxy act ---------------------------------------------------------------
 
 ## Host: a Delivery Beacon ordered something.
@@ -878,10 +885,12 @@ func _milestone(what: String) -> void:
 			hud.show_message("Delivery incoming: ...another black hole?! Brace for merger.", 5.0)
 		"dyson":
 			dyson_done = true
+			_unlock_text(4)
 			hud.show_message("DYSON SPHERE ONLINE!\nSnack Corp's stock price just tripled.\nNext: feed it the galaxy. Build a Drone Bay and a Delivery Beacon.", 7.0)
 		"planet_goal":
 			planet_goal_done = true
 			hole.max_mass = Balance.HOLE_MAX_MASS_SPACE
+			_unlock_text(5)
 			hud.show_message("%d%% OF THE PLANET EATEN!\nBuild a Fabricator and a Launch Pad, then go catch asteroids.\nThe hole may now grow bigger. Gulp." % int(Balance.PLANET_GOAL * 100.0), 7.0)
 
 
@@ -997,7 +1006,7 @@ func _activate_hole(pos: Vector3, start_mass: float) -> void:
 	hole.flash(3.0)
 	effects.play_at("collapse", pos)
 	effects.play_at("boom", pos)
-	hud.show_message("YOU MADE A BLACK HOLE!\nIt's tiny and it's starving. Feed it!", 5.0)
+	hud.show_message("YOU MADE A BLACK HOLE!\nIt's tiny and it's starving. Feed it!" + _unlock_text(3), 5.0)
 
 
 func _on_hole_popped() -> void:

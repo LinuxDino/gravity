@@ -12,6 +12,11 @@ const VISOR_COLORS: Array[Color] = [Color(0.3, 0.9, 1.0), Color(1.0, 0.6, 0.2), 
 const HELMETS: Array[String] = ["Bobble", "Tall", "Squashed"]
 const HATS: Array[String] = ["None", "Party Hat", "Chef Hat", "Propeller Cap", "Crown", "Traffic Cone"]
 
+## Hats unlocked by milestones (index -> how to unlock). Others start unlocked.
+const HAT_UNLOCKS := {3: "make your first black hole", 5: "eat 60% of a planet", 4: "finish a Dyson sphere"}
+
+var unlocked_hats: Array = []
+
 ## -1 color = use the slot color.
 var cosmetics: Dictionary = {"color": -1, "visor": 0, "helmet": 0, "hat": 1}
 
@@ -21,15 +26,34 @@ func _ready() -> void:
 	if cfg.load(PATH) == OK:
 		for k: String in cosmetics:
 			cosmetics[k] = int(cfg.get_value("cosmetics", k, cosmetics[k]))
+		unlocked_hats = cfg.get_value("unlocks", "hats", [])
+
+
+func hat_unlocked(i: int) -> bool:
+	return not HAT_UNLOCKS.has(i) or i in unlocked_hats
+
+
+## Returns true if this was new.
+func unlock_hat(i: int) -> bool:
+	if hat_unlocked(i):
+		return false
+	unlocked_hats.append(i)
+	_save()
+	return true
 
 
 func set_value(key: String, value: int) -> void:
 	cosmetics[key] = value
+	_save()
+	changed.emit()
+
+
+func _save() -> void:
 	var cfg := ConfigFile.new()
 	for k: String in cosmetics:
 		cfg.set_value("cosmetics", k, cosmetics[k])
+	cfg.set_value("unlocks", "hats", unlocked_hats)
 	cfg.save(PATH)
-	changed.emit()
 
 
 func encode() -> String:
