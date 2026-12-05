@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 			_hum.stop()
 		_hum.pitch_scale = clampf(1.2 / sqrt(maxf(mass, 0.05)), 0.4, 2.0)
 	if active and evaporates and multiplayer.is_server():
-		mass += Balance.evaporation_rate(mass) * delta
+		mass += Balance.evaporation_rate(mass) * delta * Upgrades.team_mult(get_tree(), "hole_whisperer", 0.75)
 		if mass < Balance.POP_MASS:
 			active = false
 			popped.emit()
@@ -98,6 +98,7 @@ var max_mass: float = INF
 
 ## Something fell in. Adds mass and flashes the disk.
 func feed(amount: float) -> void:
+	amount *= Upgrades.team_mult(get_tree(), "snack_science", 1.25)
 	mass = minf(mass + amount, max_mass)
 	_feed_glow = minf(_feed_glow + 0.5, 2.0)
 	fed.emit(amount)

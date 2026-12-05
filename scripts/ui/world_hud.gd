@@ -717,6 +717,33 @@ func open_craft(world: World) -> void:
 	_craft.focus_first.call_deferred()
 
 
+func open_achievements() -> void:
+	_pause.visible = false
+	var ap := AchievementsPanel.new()
+	add_child(ap)
+	ap.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	ap.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	ap.grow_vertical = Control.GROW_DIRECTION_BOTH
+	menu_open = true
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	UIKit.pop_in(ap)
+	ap.back.connect(func() -> void:
+		ap.queue_free()
+		_set_paused_menu(true))
+	ap.focus_first.call_deferred()
+
+
+func open_skill_tree() -> void:
+	_pause.visible = false
+	_upg_panel.visible = true
+	menu_open = true
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	UIKit.pop_in(_upg_panel)
+	(_upg_panel as SkillTreePanel).focus_first.call_deferred()
+
+
 func _set_paused_menu(open: bool) -> void:
 	_pause.visible = open
 	menu_open = open or _upg_panel.visible
@@ -749,14 +776,12 @@ func _build_pause() -> void:
 	_pause_first = UIKit.button("Resume", "primary", 60)
 	_pause_first.pressed.connect(func() -> void: _set_paused_menu(false))
 	v.add_child(_pause_first)
-	var upg := UIKit.button("Upgrades")
-	upg.pressed.connect(func() -> void:
-		_pause.visible = false
-		_upg_panel.visible = true
-		menu_open = true
-		UIKit.pop_in(_upg_panel)
-		(_upg_rows[Upgrades.KEYS[0]]["button"] as Button).grab_focus())
+	var upg := UIKit.button("Skill tree")
+	upg.pressed.connect(open_skill_tree)
 	v.add_child(upg)
+	var ach := UIKit.button("Achievements")
+	ach.pressed.connect(open_achievements)
+	v.add_child(ach)
 	var sett := UIKit.button("Settings")
 	sett.pressed.connect(func() -> void:
 		_pause.visible = false
@@ -787,63 +812,20 @@ func _build_pause() -> void:
 
 
 func _build_upgrades() -> void:
-	_upg_panel = UIKit.panel("MenuPanel")
+	var tree_panel := SkillTreePanel.new()
+	_upg_panel = tree_panel
 	_upg_panel.visible = false
 	add_child(_upg_panel)
 	_upg_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 	_upg_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_upg_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var v := UIKit.vbox(14)
-	v.custom_minimum_size = Vector2(760, 0)
-	_upg_panel.add_child(v)
-	v.add_child(UIKit.label("Upgrade catalog", "H1Label"))
-	v.add_child(UIKit.label("Snack Corp invests in you. Using your materials.", "Body2Label"))
-	for k: String in Upgrades.KEYS:
-		var card := UIKit.panel("CardPanel")
-		var h := UIKit.hbox(16)
-		card.add_child(h)
-		h.add_child(UIKit.icon(UPGRADE_ICONS[k], 48, UIKit.ORANGE))
-		var info := UIKit.vbox(4)
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var title := UIKit.label(String(Upgrades.INFO[k]["name"]), "H2Label")
-		title.add_theme_font_size_override("font_size", 24)
-		info.add_child(title)
-		var desc := UIKit.label("", "Body2Label")
-		desc.add_theme_font_size_override("font_size", 17)
-		info.add_child(desc)
-		var pips := UIKit.label("", "DataLabel")
-		pips.add_theme_color_override("font_color", UIKit.ORANGE)
-		info.add_child(pips)
-		h.add_child(info)
-		var b := UIKit.button("Buy", "secondary", 52)
-		b.custom_minimum_size = Vector2(190, 52)
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		b.pressed.connect(func() -> void:
-			var w := get_parent() as World
-			w.request_upgrade.rpc_id(1, k))
-		h.add_child(b)
-		v.add_child(card)
-		_upg_rows[k] = {"desc": desc, "pips": pips, "button": b}
-	var back := UIKit.button("Back", "ghost", 48)
-	back.pressed.connect(func() -> void:
+	tree_panel.back.connect(func() -> void:
 		_upg_panel.visible = false
 		_set_paused_menu(true))
-	v.add_child(back)
 
 
 func _update_upgrades(world: World) -> void:
-	for k: String in Upgrades.KEYS:
-		var lvl := world.upgrades.level(k)
-		var c := world.upgrades.cost(k)
-		var parts: Array[String] = []
-		for r: String in c:
-			parts.append("%d %s" % [c[r], r])
-		var row: Dictionary = _upg_rows[k]
-		(row["desc"] as Label).text = "%s   Cost: %s" % [Upgrades.INFO[k]["desc"], ", ".join(parts)]
-		(row["pips"] as Label).text = "●".repeat(lvl) + "○".repeat(Upgrades.MAX_LEVEL - lvl)
-		var b := row["button"] as Button
-		b.disabled = lvl >= Upgrades.MAX_LEVEL or not world.inventory.can_afford(c)
-		b.text = "MAXED" if lvl >= Upgrades.MAX_LEVEL else ("BUY" if not b.disabled else "CAN'T AFFORD")
+	(_upg_panel as SkillTreePanel).refresh(world)
 
 
 func _lan_addresses() -> PackedStringArray:

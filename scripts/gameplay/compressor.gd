@@ -51,6 +51,7 @@ func intake_point() -> Vector3:
 
 ## Host: a rock went in.
 func feed(amount: float) -> void:
+	amount *= Upgrades.team_mult(get_tree(), "snack_science", 1.25)
 	if state != State.CHARGING:
 		return
 	mass_fed += amount

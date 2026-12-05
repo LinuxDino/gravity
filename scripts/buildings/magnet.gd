@@ -17,7 +17,7 @@ func host_tick(_delta: float) -> void:
 		if r == null or r.holder != 0 or int(r.get_meta("launched_until", 0)) > now:
 			continue
 		var d := r.global_position.distance_to(global_position)
-		if d > Balance.MAGNET_RADIUS:
+		if d > Balance.MAGNET_RADIUS * w.upgrades.mult("mega_magnet", 1.5):
 			continue
 		var to := sink - r.global_position
 		var dist := to.length()

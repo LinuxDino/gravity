@@ -54,6 +54,9 @@ func _ready() -> void:
 	add_to_group("world")
 	AudioDirector.play_music("planet")
 	PropModels.build_drop_pod($DropPod)
+	var ach := Achievements.new()
+	ach.name = "Achievements"
+	add_child(ach)
 	if not (Engine.has_meta("no_space") or "--no-space" in OS.get_cmdline_user_args()):
 		var belt := AsteroidBelt.new()
 		belt.name = "AsteroidBelt"
@@ -119,12 +122,18 @@ func _on_session_started() -> void:
 				_quake()).call()
 		if "--dev-pause" in OS.get_cmdline_user_args():
 			(func() -> void: hud.call("_set_paused_menu", true)).call_deferred()
+		if "--dev-achievements" in OS.get_cmdline_user_args():
+			(func() -> void:
+				for id: String in ["snack_attack", "shiny", "belt_it_out", "book_smart", "its_alive"]:
+					Profile.unlock_achievement(id)
+				hud.open_achievements()).call_deferred()
 		if "--dev-upgrades" in OS.get_cmdline_user_args():
 			(func() -> void:
-				inventory.from_dict({"rock": 80, "metal": 40, "crystal": 12, "plate": 4, "circuit": 3, "thruster": 1})
-				var up := hud.get("_upg_panel") as Control
-				up.visible = true
-				WorldHud.menu_open = true).call_deferred()
+				inventory.from_dict({"rock": 80, "metal": 40, "crystal": 12, "plate": 4, "circuit": 3, "thruster": 1, "research": 6, "copper": 8, "wire": 6})
+				upgrades.raise("mining")
+				upgrades.raise("mining")
+				upgrades.raise("fast_belts")
+				hud.open_skill_tree()).call_deferred()
 		if "--dev-build" in OS.get_cmdline_user_args():
 			(func() -> void:
 				await get_tree().create_timer(0.3).timeout
@@ -565,6 +574,9 @@ func request_pocket(rock_name: String) -> void:
 		return
 	var type := r.ore if r.ore != "" else Inventory.resource_for_layer(r.layer)
 	inventory.add(type, Inventory.units_for(r.rock_mass))
+	stats_add("pocketed", 1)
+	if r.ore != "":
+		stats_add("ore_" + r.ore, 1)
 	effects.play_at.rpc("pocket", r.global_position)
 	_free_rock(r)
 
@@ -869,8 +881,9 @@ func _on_dug(center: Vector3, r: float, removed: float, layer: int) -> void:
 		# Inside a deposit: ore chunks come out faster than plain rock.
 		_ore_acc[ore] = float(_ore_acc.get(ore, 0.0)) + removed
 		var k := 0
-		while float(_ore_acc[ore]) >= Balance.ORE_VOLUME and k < 4:
-			_ore_acc[ore] = float(_ore_acc[ore]) - Balance.ORE_VOLUME
+		var ore_vol := Balance.ORE_VOLUME / upgrades.mult("prospector", 1.65)
+		while float(_ore_acc[ore]) >= ore_vol and k < 4:
+			_ore_acc[ore] = float(_ore_acc[ore]) - ore_vol
 			k += 1
 		if k > 0:
 			var up_o := (center - planet.global_position).normalized()
@@ -1050,6 +1063,7 @@ func _galaxy_state(fed: float, merged: int, overload: float) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _merger_fx(at: Vector3) -> void:
+	_research_reward("merger")
 	hole.flash(4.0)
 	effects.play_at("collapse", at)
 	effects.play_at("boom", at)
@@ -1121,8 +1135,22 @@ func _quake() -> void:
 			planet.dig(hit["position"], randf_range(2.5, 4.5))
 
 
+## Story milestones pay Research Data into the team pile (skill tree currency).
+const MILESTONE_RESEARCH := {"hole": 3, "quake": 2, "planet_goal": 3, "ship": 3, "dyson": 5, "merger": 4}
+
+
+func _research_reward(what: String) -> void:
+	var n := int(MILESTONE_RESEARCH.get(what, 0))
+	if n <= 0:
+		return
+	if multiplayer.is_server():
+		inventory.add("research", n)
+	hud.toast("+%d Research Data" % n, "memo", "Spend it in the skill tree (pause menu).")
+
+
 @rpc("authority", "call_local", "reliable")
 func _milestone(what: String) -> void:
+	_research_reward(what)
 	match what:
 		"quake":
 			quake_done = true
@@ -1208,12 +1236,14 @@ func _update_rock_sinks() -> void:
 				r.apply_central_force(to_core / dc * Balance.INTAKE_PULL * r.mass)
 			if dc < 1.6:
 				compressor.feed(r.rock_mass)
+				stats_add("fed", 1)
 				effects.play_at.rpc("crunch", r.global_position)
 				_free_rock(r)
 
 
 func _eat_rock(r: Rock) -> void:
 	hole.feed(Balance.feed_gain(r.rock_mass, hole.mass))
+	stats_add("fed", 1)
 	_fed_log.append([Time.get_ticks_msec() / 1000.0, r.rock_mass])
 	if dyson_done and not ended:
 		galaxy_fed += r.rock_mass
@@ -1258,6 +1288,7 @@ func _on_collapsed() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _activate_hole(pos: Vector3, start_mass: float) -> void:
+	_research_reward("hole")
 	hole.global_position = pos
 	hole.mass = start_mass
 	hole.active = true

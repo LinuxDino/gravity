@@ -79,6 +79,12 @@ func mult(key: String, value: float) -> float:
 	return value if has_skill(key) else 1.0
 
 
+## Team skill multiplier from anywhere (1.0 when there's no World, e.g. the showcase).
+static func team_mult(tree: SceneTree, key: String, value: float) -> float:
+	var w := tree.get_first_node_in_group("world") as World if tree else null
+	return w.upgrades.mult(key, value) if w else 1.0
+
+
 func factor(key: String) -> float:
 	return 1.0 + 0.35 * level(key)
 

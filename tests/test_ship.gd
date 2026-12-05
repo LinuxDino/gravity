@@ -115,3 +115,34 @@ func test_cosmetics_apply_hat() -> void:
 	assert_true(p.get_node_or_null("Avatar/Helmet/Hat") != null, "has a hat (crown)")
 	p.cosmetics = JSON.stringify({"hat": 0})
 	assert_true(p.get_node_or_null("Avatar/Helmet/Hat") == null, "hat removed")
+
+
+func test_skill_tree_prerequisites_costs_and_achievement_checks() -> void:
+	Net.prepare_solo()
+	var w := spawn("res://scenes/world.tscn") as World
+	for i in 5:
+		await tree.process_frame
+	w.inventory.from_dict({"research": 20, "copper": 40, "metal": 60, "crystal": 20, "rock": 50})
+	assert_true(w.upgrades.blocker("prospector") != "", "Prospector needs Mining Beam first")
+	w.request_upgrade("prospector")
+	assert_true(not w.upgrades.has_skill("prospector"), "blocked purchase does nothing")
+	w.request_upgrade("mining")
+	assert_eq(w.upgrades.level("mining"), 1, "mining level 1")
+	w.request_upgrade("prospector")
+	assert_true(w.upgrades.has_skill("prospector"), "now Prospector unlocks")
+	assert_near(w.upgrades.mult("prospector", 1.65), 1.65, 0.001, "effect multiplier active")
+	assert_eq(w.upgrades.blocker("prospector"), "Maxed", "one-level skill is maxed")
+	assert_eq(w.upgrades.stat("skills"), 2, "skill counter")
+	# Saves keep the tree.
+	var d := w.upgrades.to_dict()
+	var u2 := Upgrades.new()
+	u2.from_dict(d)
+	assert_true(u2.has_skill("prospector") and u2.level("mining") == 1, "tree survives save/load")
+	u2.free()
+	# Achievement checks read the same state.
+	var by_id := {}
+	for a: Array in Achievements.list():
+		by_id[a[0]] = a
+	assert_true((by_id["book_smart"][4] as Callable).call(w), "Book Smart condition met")
+	assert_true(not (by_id["galaxy_brain"][4] as Callable).call(w), "Galaxy Brain not yet")
+	Net.end_session()

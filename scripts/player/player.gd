@@ -331,7 +331,7 @@ func _physics_process(delta: float) -> void:
 	var basis_now := global_transform.basis
 	var wish := (basis_now.x * input.x + basis_now.z * input.y)
 	wish = (wish - up * wish.dot(up)).normalized() * input.length()
-	var speed := sprint_speed if Input.is_action_pressed("sprint") else walk_speed
+	var speed := (sprint_speed if Input.is_action_pressed("sprint") else walk_speed) * (w.upgrades.mult("moon_boots", 1.2) if w else 1.0)
 
 	var v_up := up * velocity.dot(up)
 	var v_tan := velocity - v_up
@@ -342,7 +342,7 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		jetpack_fuel = minf(jetpack_fuel + delta * 1.5, jetpack_fuel_max)
 		if Input.is_action_just_pressed("jump"):
-			v_up = up * jump_speed
+			v_up = up * jump_speed * (w.upgrades.mult("moon_boots", 1.2) if w else 1.0)
 	jetting = false
 	if not is_on_floor() and Input.is_action_pressed("jump") and jetpack_fuel > 0.0:
 		v_up += up * jetpack_accel * delta

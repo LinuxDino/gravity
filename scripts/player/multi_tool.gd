@@ -150,7 +150,7 @@ func _local_input(delta: float) -> void:
 				var center := at + dir * 0.35
 				if planet.is_diggable(center):
 					var layer := clampi(planet.layer_at(center), 0, 2)
-					var r := Balance.MINE_RADIUS * Balance.LAYER_DIG_SCALE[layer] * sqrt(world().upgrades.factor("mining"))
+					var r := Balance.MINE_RADIUS * Balance.LAYER_DIG_SCALE[layer] * sqrt(world().upgrades.factor("mining")) * world().upgrades.mult("big_bore", 1.3)
 					if not multiplayer.is_server():
 						planet.predict_dig(center, r) # instant, the host's edit will match
 					world().request_dig.rpc_id(1, center, r)

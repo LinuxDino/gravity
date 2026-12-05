@@ -16,6 +16,8 @@ const HATS: Array[String] = ["None", "Party Hat", "Chef Hat", "Propeller Cap", "
 const HAT_UNLOCKS := {3: "make your first black hole", 5: "eat 60% of a planet", 4: "finish a Dyson sphere"}
 
 var unlocked_hats: Array = []
+## Achievement ids this player has unlocked (local, per player; see Achievements).
+var achievements: Array = []
 var tutorial_step: int = 0
 
 ## -1 color = use the slot color.
@@ -29,6 +31,7 @@ func _ready() -> void:
 			cosmetics[k] = int(cfg.get_value("cosmetics", k, cosmetics[k]))
 		unlocked_hats = cfg.get_value("unlocks", "hats", [])
 		tutorial_step = int(cfg.get_value("tutorial", "step", 0))
+		achievements = cfg.get_value("unlocks", "achievements", [])
 
 
 func set_tutorial_step(step: int) -> void:
@@ -49,6 +52,15 @@ func unlock_hat(i: int) -> bool:
 	return true
 
 
+## Returns true if this was new.
+func unlock_achievement(id: String) -> bool:
+	if id in achievements:
+		return false
+	achievements.append(id)
+	_save()
+	return true
+
+
 func set_value(key: String, value: int) -> void:
 	cosmetics[key] = value
 	_save()
@@ -60,6 +72,7 @@ func _save() -> void:
 	for k: String in cosmetics:
 		cfg.set_value("cosmetics", k, cosmetics[k])
 	cfg.set_value("unlocks", "hats", unlocked_hats)
+	cfg.set_value("unlocks", "achievements", achievements)
 	cfg.set_value("tutorial", "step", tutorial_step)
 	cfg.save(PATH)
 

@@ -23,7 +23,7 @@ func host_tick(delta: float) -> void:
 	working = planet.is_diggable(target)
 	aim = target
 	if working and _t <= 0.0:
-		_t = Balance.MINER_INTERVAL
+		_t = Balance.MINER_INTERVAL / (w.upgrades.mult("turbo_miner", 1.6) * w.upgrades.mult("overclock", 1.4))
 		planet.dig(target, Balance.MINER_RADIUS_DIG)
 
 
