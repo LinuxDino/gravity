@@ -16,3 +16,6 @@ Not in scope yet. Add ideas here instead of building them.
 - Mass drivers and gravity-slingshot rings (tier-2 automation beyond drones)
 - Real multi-system map (fly to other star systems instead of ordering deliveries)
 - Pulsar delivery: a spinning beam you must dodge
+
+## Look pass follow-ups
+- Collector, drone bay, uplink and beacon still use primitive shapes: give them the lofted Snack Corp treatment (like miner/magnet/cannon/fabricator/launch pad).

@@ -64,11 +64,38 @@ func _add_sync() -> void:
 
 
 func _build_visuals() -> void:
-	_mesh(self, cyl(5.0, 5.4, 0.5, 32), _mat("pad", Color("#2E2B38"), 0.0, 0.6), Vector3(0, 0.25, 0))
-	_mesh(self, torus(4.3, 4.7), _mat("ring", Color("#FF7A1A"), 2.0), Vector3(0, 0.52, 0))
+	const CREAM := PropModels.CREAM
+	const ORANGE := PropModels.ORANGE
+	const GRAPHITE := PropModels.GRAPHITE
+	var dark := _mat("graphite", GRAPHITE, 0.0, 0.6)
+	# Bevelled pad with a cream landing ring painted on top.
+	_upright(self, _vloft("pad_disc", [[0.0, 5.5], [0.35, 5.45], [0.52, 5.1], [0.55, 3.3], [0.555, 3.0], [0.56, 2.6], [0.565, 2.3]],
+		func(z: float, x: float, y: float) -> Color:
+			var r := Vector2(x, y).length()
+			if z > 0.5 and r > 2.55 and r < 3.1:
+				return CREAM
+			return GRAPHITE), Vector3.ZERO)
+	_mesh(self, torus(4.55, 4.8), _mat("ring", ORANGE, 2.0), Vector3(0, 0.57, 0))
+	# Hazard chevrons around the rim.
+	for i in 24:
+		var a := i * TAU / 24.0
+		_mesh(self, box(Vector3(0.9, 0.05, 0.3)), _mat("orange", ORANGE) if i % 2 == 0 else _mat("cream", CREAM),
+			Vector3(cos(a) * 5.05, 0.5, sin(a) * 5.05), Vector3(-0.38, -a + PI / 2, 0))
+	# Four lattice gantry towers with warning lamps.
 	for i in 4:
 		var a := i * TAU / 4.0 + PI / 4.0
-		_mesh(self, box(Vector3(0.35, 6.0, 0.35)), _mat("scaffold", Color("#FF7A1A")), Vector3(cos(a) * 4.6, 3.2, sin(a) * 4.6))
+		var tower := Node3D.new()
+		tower.position = Vector3(cos(a) * 4.7, 0.5, sin(a) * 4.7)
+		tower.rotation.y = -a
+		add_child(tower)
+		for side: float in [-0.35, 0.35]:
+			_mesh(tower, box(Vector3(0.14, 6.0, 0.14)), dark, Vector3(0, 3.0, side))
+		for k in 6:
+			_mesh(tower, box(Vector3(0.08, 0.95, 0.08)), _mat("orange", ORANGE), Vector3(0, 0.55 + k * 0.95, 0), Vector3(0.82 if k % 2 == 0 else -0.82, 0, 0))
+		_mesh(tower, box(Vector3(0.5, 0.18, 0.95)), dark, Vector3(0, 6.05, 0))
+		_mesh(tower, sphere(0.16), _mat("lamp", Color(1.0, 0.45, 0.1), 3.0), Vector3(0, 6.3, 0))
+		# Arm reaching toward the ship cradle.
+		_mesh(tower, box(Vector3(1.6, 0.14, 0.14)), dark, Vector3(-0.8, 4.2, 0))
 	if not preview:
 		_ship_root = Node3D.new()
 		_ship_root.position = Vector3(0, 3.2, 0)

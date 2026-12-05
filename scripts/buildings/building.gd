@@ -151,6 +151,13 @@ func _vloft(key: String, rings: Array, paint: Callable) -> Mesh:
 	return _loft_cache[key]
 
 
+## Rounded-box loft along Z (rings [z, w, h, cy, n]), cached per key.
+func _loft(key: String, rings: Array, paint: Callable) -> Mesh:
+	if not _loft_cache.has(key):
+		_loft_cache[key] = ShipModel.loft(rings, paint, 0.0, 0.0)
+	return _loft_cache[key]
+
+
 ## Place a +Y loft (built along Z) upright.
 func _upright(parent: Node3D, mesh: Mesh, pos: Vector3) -> MeshInstance3D:
 	return _mesh(parent, mesh, _painted(), pos, Vector3(-PI / 2, 0, 0))

@@ -84,7 +84,8 @@ func _ready() -> void:
 
 
 func _on_session_started() -> void:
-	hud.show_message("Welcome to Snack Corp Site #42.\nBuild us a black hole.", 5.0)
+	if not "--no-intro" in OS.get_cmdline_user_args():
+		hud.show_message("Welcome to Snack Corp Site #42.\nBuild us a black hole.", 5.0)
 	if multiplayer.is_server():
 		multiplayer.peer_connected.connect(_on_peer_connected)
 		multiplayer.peer_disconnected.connect(remove_player)
@@ -206,9 +207,10 @@ func _dev_ship(board: bool = false) -> void:
 func _dev_machines() -> void:
 	inventory.from_dict({"rock": 200, "metal": 120, "crystal": 40})
 	var p := player_by_peer(multiplayer.get_unique_id())
-	var spots := [Vector3(0.12, 1, -0.32), Vector3(0.28, 1, -0.3), Vector3(0.2, 1, -0.45)]
-	var types := ["magnet", "cannon", "miner"]
-	for i in 3:
+	inventory.from_dict({"rock": 400, "metal": 200, "crystal": 60})
+	var spots := [Vector3(0.12, 1, -0.32), Vector3(0.28, 1, -0.3), Vector3(0.2, 1, -0.45), Vector3(-0.05, 1, -0.5), Vector3(0.45, 1, -0.6)]
+	var types := ["magnet", "cannon", "miner", "fabricator", "launchpad"]
+	for i in types.size():
 		var target := ground_point(spots[i])
 		if p:
 			p.global_position = target + target.normalized() * 2.0
