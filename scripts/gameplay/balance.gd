@@ -67,7 +67,7 @@ const ROCK_PULL := 30.0
 # --- Buildings (tier 1 automation) ------------------------------------------
 const BUILDINGS := {
 	"miner": {"name": "Auto-Miner", "cost": {"rock": 12, "metal": 4},
-		"desc": "Drills tiles around it, then digs its own shaft."},
+		"desc": "Drills a shaft straight down and spits out rocks."},
 	"magnet": {"name": "Rock Magnet", "cost": {"rock": 8, "metal": 2},
 		"desc": "Pulls loose rocks to the nearest Snack Cannon."},
 	"cannon": {"name": "Snack Cannon", "cost": {"rock": 15, "metal": 8},
@@ -85,6 +85,8 @@ const BUILDINGS := {
 	"beacon": {"name": "Delivery Beacon", "cost": {"plate": 10, "circuit": 10, "crystal": 20},
 		"desc": "Orders planets, stars (and worse) from across the galaxy. Uses energy."},
 }
+## Ghost/placement keeps at least this far (m) from the builder.
+const BUILD_MIN_DISTANCE := 5.0
 const BUILD_ORDER: Array[String] = ["miner", "magnet", "cannon", "fabricator", "launchpad", "collector", "uplink", "dronebay", "beacon"]
 
 # --- Galaxy (Act 5-6) ----------------------------------------------------------

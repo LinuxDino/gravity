@@ -128,7 +128,7 @@ func _on_session_started() -> void:
 				if lp:
 					lp.look_pitch = -0.4
 					lp.build.set_active(true)
-					lp.build.index = 2).call()
+					lp.build.index = int(_dev_arg("--dev-build-index=", "2"))).call()
 		if "--dev-dig" in OS.get_cmdline_user_args():
 			(func() -> void:
 				# A crater down to the mantle and a sloped tunnel next to spawn.
@@ -747,14 +747,26 @@ func _spawn_rock(data: Variant) -> Node:
 	return r
 
 
+func _dev_arg(prefix: String, fallback: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(prefix):
+			return a.trim_prefix(prefix)
+	return fallback
+
+
+## Dev/screenshots: machines stand still (--dev-freeze).
+var _dev_freeze := "--dev-freeze" in OS.get_cmdline_user_args()
+
+
 func _physics_process(delta: float) -> void:
 	if not multiplayer.is_server():
 		return
 	_update_held(delta)
 	_update_rock_sinks()
-	for b: Node in buildings.get_children():
-		if not b.is_queued_for_deletion():
-			(b as Building).host_tick(delta)
+	if not _dev_freeze:
+		for b: Node in buildings.get_children():
+			if not b.is_queued_for_deletion():
+				(b as Building).host_tick(delta)
 	_settle_t -= delta
 	if _settle_t <= 0.0:
 		_settle_t = 0.5
@@ -1149,6 +1161,8 @@ func _print_smoke_report() -> void:
 		"voice_frames": voice_frames,
 		"planet_removed": snappedf(planet.removed_volume, 0.1),
 		"worst_remesh_ms": planet.worst_flush_us / 1000.0,
+		"peak_dirty": planet.peak_dirty,
+		"worst_drain_ms": planet.worst_drain_ms,
 		"crater_r": snappedf((planet.ground_hit(Vector3(0.35, 1, -0.3)).get("position", Vector3.ZERO) as Vector3).length(), 0.1),
 		"rocks": rocks.get_child_count(),
 		"compressor_mass": compressor.mass_fed,

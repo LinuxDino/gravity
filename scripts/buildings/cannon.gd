@@ -70,8 +70,10 @@ func _build_visuals() -> void:
 	_upright(_turret, _vloft("can_dome", [[-0.7, 0.95], [-0.5, 1.05], [0.1, 1.0], [0.5, 0.75], [0.8, 0.3]],
 		func(z: float, _x: float, _y: float) -> Color: return GRAPHITE if z < -0.45 else CREAM), Vector3.ZERO)
 	# Barrel along -Z: breech, cooling rings, flared orange muzzle.
-	var barrel := _vloft("can_barrel", [[0.0, 0.5], [0.4, 0.42], [0.6, 0.36], [2.3, 0.32], [2.5, 0.42], [2.75, 0.5], [2.85, 0.4]],
-		func(z: float, _x: float, _y: float) -> Color:
+	var barrel := _vloft("can_barrel", [[0.0, 0.5], [0.4, 0.42], [0.6, 0.36], [2.3, 0.32], [2.5, 0.42], [2.75, 0.5], [2.85, 0.42], [2.88, 0.32], [2.5, 0.26]],
+		func(z: float, x: float, y: float) -> Color:
+			if z > 2.4 and Vector2(x, y).length() < 0.33:
+				return GRAPHITE.darkened(0.6)
 			if z > 2.35:
 				return ORANGE
 			if z > 0.8 and z < 2.1 and fmod(z, 0.4) < 0.1:

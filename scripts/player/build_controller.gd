@@ -72,6 +72,15 @@ func _process(_delta: float) -> void:
 	has_target = hit and hit["collider"] is Planet
 	if has_target:
 		target_point = hit["position"]
+		# Never place right under your nose: keep the ghost a few metres out.
+		var up := (player.global_position - w.planet.global_position).normalized()
+		var flat := (target_point - player.global_position)
+		flat -= up * flat.dot(up)
+		if flat.length() < Balance.BUILD_MIN_DISTANCE:
+			var fwd := player.aim_direction() - up * player.aim_direction().dot(up)
+			if fwd.length() > 0.01:
+				var p := player.global_position + fwd.normalized() * Balance.BUILD_MIN_DISTANCE
+				target_point = w.ground_point(p - w.planet.global_position)
 		_ghost.visible = true
 		_ghost.position = target_point
 		_ghost.align_to_surface()

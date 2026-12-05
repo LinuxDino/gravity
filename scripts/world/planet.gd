@@ -77,15 +77,26 @@ func _ready() -> void:
 
 ## Worst remesh frame seen (µs), for perf checks (--perf).
 var worst_flush_us: int = 0
+## Longest dirty queue seen and the longest time (ms) it took to drain.
+var peak_dirty: int = 0
+var worst_drain_ms: int = 0
+var _backlog_since: int = -1
 
 
 func _process(_delta: float) -> void:
-	if not _dirty.is_empty():
-		var t := Time.get_ticks_usec()
-		_flush_dirty(INF, 4000)
-		var dt := Time.get_ticks_usec() - t
-		if dt > worst_flush_us:
-			worst_flush_us = dt
+	if _dirty.is_empty():
+		if _backlog_since >= 0:
+			worst_drain_ms = maxi(worst_drain_ms, Time.get_ticks_msec() - _backlog_since)
+			_backlog_since = -1
+		return
+	if _backlog_since < 0:
+		_backlog_since = Time.get_ticks_msec()
+	peak_dirty = maxi(peak_dirty, _dirty.size())
+	var t := Time.get_ticks_usec()
+	_flush_dirty(INF, 4000, true)
+	var dt := Time.get_ticks_usec() - t
+	if dt > worst_flush_us:
+		worst_flush_us = dt
 
 
 # --- Queries ------------------------------------------------------------------
@@ -351,10 +362,18 @@ func _ensure_buffer(k: Vector3i) -> PackedFloat32Array:
 
 ## Remesh up to `budget` chunks; with time_us > 0, stop once that much time is spent
 ## (always at least one chunk, so backlogs still drain).
-func _flush_dirty(budget: float, time_us: int = 0) -> void:
+func _flush_dirty(budget: float, time_us: int = 0, nearest_first: bool = false) -> void:
 	var done := 0
 	var t0 := Time.get_ticks_usec()
-	for k: Vector3i in _dirty.keys():
+	var keys: Array = _dirty.keys()
+	# The player's own hole first: chunks nearest the camera remesh before
+	# quake / tidal / miner backlog far away.
+	var cam := get_viewport().get_camera_3d() if nearest_first and keys.size() > 1 else null
+	if cam:
+		var cp := to_local(cam.global_position) / (CHUNK * VOXEL)
+		keys.sort_custom(func(a: Vector3i, b: Vector3i) -> bool:
+			return (Vector3(a) + Vector3.ONE * 0.5).distance_squared_to(cp) < (Vector3(b) + Vector3.ONE * 0.5).distance_squared_to(cp))
+	for k: Vector3i in keys:
 		if done >= budget:
 			break
 		if time_us > 0 and done > 0 and Time.get_ticks_usec() - t0 > time_us:

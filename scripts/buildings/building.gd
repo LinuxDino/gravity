@@ -27,9 +27,10 @@ var preview_ok: bool = true:
 	set(v):
 		preview_ok = v
 		if _ghost_mat:
-			_ghost_mat.albedo_color = Color(0.37, 0.89, 0.48, 0.16) if v else Color(1.0, 0.35, 0.37, 0.18)
+			_ghost_mat.set_shader_parameter("tint", Color(0.37, 0.89, 0.48) if v else Color(1.0, 0.35, 0.37))
 
-var _ghost_mat: StandardMaterial3D
+const GHOST_SHADER := preload("res://shaders/build_ghost.gdshader")
+var _ghost_mat: ShaderMaterial
 var _mats: Dictionary = {}
 
 
@@ -46,11 +47,8 @@ func world() -> World:
 
 func _ready() -> void:
 	if preview:
-		_ghost_mat = StandardMaterial3D.new()
-		_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_ghost_mat.albedo_color = Color(0.37, 0.89, 0.48, 0.16)
-		_ghost_mat.no_depth_test = false
+		_ghost_mat = ShaderMaterial.new()
+		_ghost_mat.shader = GHOST_SHADER
 	else:
 		add_to_group("buildings")
 		_add_sync()

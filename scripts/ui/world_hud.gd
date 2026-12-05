@@ -631,6 +631,10 @@ func _update_build_strip(world: World, local: Player) -> void:
 		_build_wrap.visible = on
 		if on:
 			UIKit.pop_in(_build_wrap)
+			# The card strip sits where big messages show: clear the message.
+			if _big_tween:
+				_big_tween.kill()
+			_big.modulate.a = 0.0
 	_prompts.visible = not on or true
 	if not on:
 		return
