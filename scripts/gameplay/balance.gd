@@ -154,7 +154,7 @@ const SHIP_POWER := 120.0
 const HELPER_POWER := 60.0
 
 # --- Space around the planet (Act 3) ------------------------------------------
-const BELT_COUNT := 26
+const BELT_COUNT := 44
 const BELT_RADIUS_MIN := 170.0
 const BELT_RADIUS_MAX := 250.0
 const BELT_INCLINATION := 0.18

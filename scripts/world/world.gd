@@ -54,6 +54,10 @@ func _ready() -> void:
 	add_to_group("world")
 	AudioDirector.play_music("planet")
 	PropModels.build_drop_pod($DropPod)
+	if not (Engine.has_meta("no_space") or "--no-space" in OS.get_cmdline_user_args()):
+		var belt := AsteroidBelt.new()
+		belt.name = "AsteroidBelt"
+		add_child(belt)
 	(func() -> void:
 		var loader := get_tree().root.get_node_or_null("Loader")
 		if loader:
