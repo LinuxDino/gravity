@@ -94,6 +94,22 @@ func tile_from_shape(shape_index: int) -> int:
 	return int(_owner_to_tile.get(owner_id, -1))
 
 
+## Alive and nothing on top of it (outermost layer, or the tile above is gone).
+func is_exposed(id: int) -> bool:
+	if not is_alive(id):
+		return false
+	var c := tile_coords(id)
+	return c.x == 0 or not is_alive(tile_id(c.x - 1, c.y, c.z, c.w))
+
+
+## The tile directly underneath (next layer in), or -1.
+func tile_below(id: int) -> int:
+	var c := tile_coords(id)
+	if c.x + 1 >= Balance.LAYERS.size():
+		return -1
+	return tile_id(c.x + 1, c.y, c.z, c.w)
+
+
 func is_foundation(id: int) -> bool:
 	var c := tile_coords(id)
 	var dir := _dir(c.y, (c.z + 0.5) / n * 2.0 - 1.0, (c.w + 0.5) / n * 2.0 - 1.0)

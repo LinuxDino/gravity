@@ -13,6 +13,11 @@ const RES_ICONS := {
 	"crystal": preload("res://assets/icons/crystal-growth_lorc.svg"),
 }
 const RES_COLORS := {"rock": Color(0.85, 0.78, 0.8), "metal": Color(1.0, 0.6, 0.35), "crystal": Color(0.4, 0.95, 1.0)}
+const BUILD_ICONS := {
+	"miner": preload("res://assets/icons/drill_lorc.svg"),
+	"magnet": preload("res://assets/icons/magnet_lorc.svg"),
+	"cannon": preload("res://assets/icons/laser-blast_lorc.svg"),
+}
 const MSG_SOUND := preload("res://audio/ui/confirmation_002.ogg")
 
 static var menu_open: bool = false
@@ -33,6 +38,8 @@ var _pause: PanelContainer
 var _invite_btn: Button
 var _net_label: Label
 var _res_labels: Dictionary = {}
+var _build_bar: HBoxContainer
+var _build_cards: Array[PanelContainer] = []
 
 
 func _ready() -> void:
@@ -69,6 +76,7 @@ func _ready() -> void:
 	_build_objective(root)
 	_build_crew(root)
 	_build_jetpack(root)
+	_build_build_bar(root)
 	_build_pause_menu()
 
 
@@ -123,6 +131,63 @@ func _build_resources(root: Control) -> void:
 		l.text = "0"
 		h.add_child(l)
 		_res_labels[t] = l
+
+
+func _build_build_bar(root: Control) -> void:
+	_build_bar = HBoxContainer.new()
+	_build_bar.add_theme_constant_override("separation", 12)
+	root.add_child(_build_bar)
+	_build_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 110)
+	_build_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_build_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	for i in Balance.BUILD_ORDER.size():
+		var t: String = Balance.BUILD_ORDER[i]
+		var info: Dictionary = Balance.BUILDINGS[t]
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(230, 0)
+		var v := VBoxContainer.new()
+		card.add_child(v)
+		var h := HBoxContainer.new()
+		h.add_child(_icon(BUILD_ICONS[t], 34, Color(1, 0.75, 0.3)))
+		var name_l := Label.new()
+		name_l.theme_type_variation = "HeaderLabel"
+		name_l.add_theme_font_size_override("font_size", 20)
+		name_l.text = "%d  %s" % [i + 1, info["name"]]
+		h.add_child(name_l)
+		v.add_child(h)
+		var desc := Label.new()
+		desc.text = info["desc"]
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.custom_minimum_size = Vector2(200, 0)
+		desc.add_theme_font_size_override("font_size", 14)
+		v.add_child(desc)
+		var cost := Label.new()
+		cost.name = "Cost"
+		cost.add_theme_font_size_override("font_size", 15)
+		v.add_child(cost)
+		_build_bar.add_child(card)
+		_build_cards.append(card)
+	_build_bar.visible = false
+
+
+func _update_build_bar(world: World, local: Player) -> void:
+	var on := local != null and local.build != null and local.build.active
+	_build_bar.visible = on
+	if not on:
+		return
+	for i in _build_cards.size():
+		var t: String = Balance.BUILD_ORDER[i]
+		var cost: Dictionary = Balance.BUILDINGS[t]["cost"]
+		var parts: Array[String] = []
+		for r: String in cost:
+			parts.append("%d %s" % [cost[r], r])
+		var l := _build_cards[i].get_node("VBoxContainer/Cost") as Label
+		if l == null:
+			l = _build_cards[i].find_child("Cost", true, false) as Label
+		l.text = "Cost: " + ", ".join(parts)
+		l.modulate = Color.WHITE if world.inventory.can_afford(cost) else Color(1, 0.45, 0.4)
+		_build_cards[i].modulate = Color.WHITE if i == local.build.index else Color(1, 1, 1, 0.45)
+		_build_cards[i].scale = Vector2.ONE
 
 
 func _build_crew(root: Control) -> void:
@@ -199,6 +264,7 @@ func _process(_delta: float) -> void:
 		_jet_bar.value = local.jetpack_fuel / local.jetpack_fuel_max
 		_jet_box.modulate.a = 1.0 if local.jetpack_fuel < local.jetpack_fuel_max - 0.01 else 0.35
 		_update_aim(local)
+	_update_build_bar(world, local)
 
 
 func _update_objective(world: World) -> void:
@@ -266,6 +332,11 @@ func _update_crew(world: World, local: Player) -> void:
 
 
 func _update_aim(local: Player) -> void:
+	if local.build and local.build.active:
+		_crosshair.state = MultiTool.Aim.NONE
+		var p := local.build.problem
+		_hint.text = ("RT / LMB  Build      " if p == "" else p + "      ") + "LB / RB  Switch      LT / RMB  Cancel"
+		return
 	var tool := local.get_node("Head/MultiTool") as MultiTool
 	var state := tool.aim_state
 	_crosshair.state = state
@@ -279,7 +350,7 @@ func _update_aim(local: Player) -> void:
 		MultiTool.Aim.FOUNDATION:
 			_hint.text = "Snack Corp foundation - unmineable (legally)"
 		_:
-			_hint.text = ""
+			_hint.text = "D-pad up / Tab  Build machines"
 
 
 func _unhandled_input(event: InputEvent) -> void:

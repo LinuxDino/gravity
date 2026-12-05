@@ -51,7 +51,7 @@ func world() -> World:
 
 
 func _physics_process(delta: float) -> void:
-	if player.is_local() and world() != null and not WorldHud.menu_open:
+	if player.is_local() and world() != null and not WorldHud.menu_open and not (player.build and player.build.active):
 		_local_input(delta)
 	elif player.is_local():
 		player.mining = false

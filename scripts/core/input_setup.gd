@@ -17,6 +17,9 @@ static func default_bindings() -> Dictionary:
 		"sprint": [_button(JOY_BUTTON_LEFT_STICK), _key(KEY_SHIFT)],
 		"tool_primary": [_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0), _mouse(MOUSE_BUTTON_LEFT)],
 		"tool_secondary": [_axis(JOY_AXIS_TRIGGER_LEFT, 1.0), _mouse(MOUSE_BUTTON_RIGHT)],
+		"build_menu": [_button(JOY_BUTTON_DPAD_UP), _key(KEY_TAB), _key(KEY_B)],
+		"build_next": [_button(JOY_BUTTON_RIGHT_SHOULDER), _key(KEY_BRACKETRIGHT), _wheel(MOUSE_BUTTON_WHEEL_DOWN)],
+		"build_prev": [_button(JOY_BUTTON_LEFT_SHOULDER), _key(KEY_BRACKETLEFT), _wheel(MOUSE_BUTTON_WHEEL_UP)],
 		"interact": [_button(JOY_BUTTON_Y), _key(KEY_E)],
 		"pause": [_button(JOY_BUTTON_START), _key(KEY_ESCAPE)],
 		"voice_mute": [_button(JOY_BUTTON_DPAD_DOWN), _key(KEY_V)],
@@ -62,6 +65,10 @@ static func _mouse(button: MouseButton) -> InputEventMouseButton:
 	var ev := InputEventMouseButton.new()
 	ev.button_index = button
 	return ev
+
+
+static func _wheel(button: MouseButton) -> InputEventMouseButton:
+	return _mouse(button)
 
 
 static func _key(keycode: Key) -> InputEventKey:

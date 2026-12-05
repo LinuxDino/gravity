@@ -45,6 +45,27 @@ const ROCK_PULL_RADIUS_FACTOR := 3.0
 const ROCK_PULL := 30.0
 
 
+# --- Buildings (tier 1 automation) ------------------------------------------
+const BUILDINGS := {
+	"miner": {"name": "Auto-Miner", "cost": {"rock": 12, "metal": 4},
+		"desc": "Drills tiles around it, then digs its own shaft."},
+	"magnet": {"name": "Rock Magnet", "cost": {"rock": 8, "metal": 2},
+		"desc": "Pulls loose rocks to the nearest Snack Cannon."},
+	"cannon": {"name": "Snack Cannon", "cost": {"rock": 15, "metal": 8},
+		"desc": "Fires rocks at the black hole (or into the compressor)."},
+}
+const BUILD_ORDER: Array[String] = ["miner", "magnet", "cannon"]
+const BUILD_RANGE := 18.0
+const BUILD_MIN_SPACING := 4.5
+const MINER_RADIUS := 9.0
+const MINER_DPS := 0.9
+const MAGNET_RADIUS := 16.0
+const MAGNET_PULL := 22.0
+const CANNON_INTAKE := 2.6
+const CANNON_COOLDOWN := 0.5
+const CANNON_SPEED := 34.0
+
+
 static func collapse_mass(players: int) -> float:
 	return COLLAPSE_MASS[clampi(players, 1, COLLAPSE_MASS.size()) - 1]
 

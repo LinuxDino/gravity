@@ -135,6 +135,11 @@ replication_config = SubResource("SceneReplicationConfig_hole")
 
 [node name="Rocks" type="Node3D" parent="."]
 
+[node name="Buildings" type="Node3D" parent="."]
+
+[node name="BuildingSpawner" type="MultiplayerSpawner" parent="."]
+spawn_path = NodePath("../Buildings")
+
 [node name="PlayerSpawner" type="MultiplayerSpawner" parent="."]
 spawn_path = NodePath("../Players")
 

@@ -11,6 +11,8 @@ const ROCK_SCENE: PackedScene = preload("res://scenes/rock.tscn")
 @onready var rocks: Node3D = $Rocks
 @onready var spawner: MultiplayerSpawner = $PlayerSpawner
 @onready var rock_spawner: MultiplayerSpawner = $RockSpawner
+@onready var buildings: Node3D = $Buildings
+@onready var building_spawner: MultiplayerSpawner = $BuildingSpawner
 @onready var planet: Planet = $Planet
 @onready var compressor: Compressor = $Compressor
 @onready var hole: BlackHole = $BlackHole
@@ -21,6 +23,7 @@ const ROCK_SCENE: PackedScene = preload("res://scenes/rock.tscn")
 var _slots: Dictionary = {} # peer id -> slot
 var _held: Dictionary = {}  # peer id -> Rock
 var _next_rock_id: int = 0
+var _next_building_id: int = 0
 var _smoke_seconds: float = -1.0
 var _smoke_tick: float = 1.0
 
@@ -30,6 +33,7 @@ func _ready() -> void:
 	AudioDirector.play_music("planet")
 	spawner.spawn_function = _spawn_player
 	rock_spawner.spawn_function = _spawn_rock
+	building_spawner.spawn_function = _spawn_building
 	Net.session_started.connect(_on_session_started)
 	planet.tile_broken.connect(_on_tile_broken)
 	compressor.collapse_started.connect(_on_collapse_started)
@@ -54,6 +58,8 @@ func _on_session_started() -> void:
 		_update_target_mass()
 		if "--dev-hole" in OS.get_cmdline_user_args():
 			_dev_hole.call_deferred()
+		if "--dev-machines" in OS.get_cmdline_user_args():
+			_dev_machines.call_deferred()
 
 
 ## Dev/screenshot shortcut: skip to the black hole with some rocks around.
@@ -63,6 +69,29 @@ func _dev_hole() -> void:
 	for i in 4:
 		var dir := Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)).normalized()
 		_on_tile_broken(0, i % 3, planet.surface_point(dir, 2.0), dir)
+
+
+## Dev/screenshot shortcut: resources + one of each machine near spawn.
+func _dev_machines() -> void:
+	inventory.from_dict({"rock": 200, "metal": 120, "crystal": 40})
+	var p := player_by_peer(multiplayer.get_unique_id())
+	var spots := [Vector3(0.12, 1, -0.32), Vector3(0.28, 1, -0.3), Vector3(0.2, 1, -0.45)]
+	var types := ["magnet", "cannon", "miner"]
+	for i in 3:
+		var target := planet.surface_point(spots[i])
+		var best := -1
+		var best_d := INF
+		for id in planet.tile_count():
+			if planet.tile_layer(id) == 0 and not planet.is_foundation(id):
+				var d := planet.to_global(planet.tile_top(id)).distance_to(target)
+				if d < best_d:
+					best_d = d
+					best = id
+		if p:
+			p.global_position = target + target.normalized() * 2.0
+		request_build(types[i], best)
+	if p:
+		p.global_position = spawn_point(0)
 
 
 # --- Players ----------------------------------------------------------------
@@ -218,12 +247,76 @@ func _set_holding(peer: int, rock_name: String) -> void:
 			effects.play_at("grab", p.global_position)
 
 
+# --- Buildings ----------------------------------------------------------------
+
+## Why a building can't go on this tile ("" = it can).
+func build_problem(type: String, tile: int, from: Vector3) -> String:
+	if not Balance.BUILDINGS.has(type):
+		return "Unknown building"
+	if not planet.is_alive(tile):
+		return "Nothing to build on"
+	if planet.is_foundation(tile):
+		return "Snack Corp foundation (no building)"
+	var pos := planet.to_global(planet.tile_top(tile))
+	if from.distance_to(pos) > Balance.BUILD_RANGE + 4.0:
+		return "Too far"
+	for b: Node in buildings.get_children():
+		if (b as Building).anchor_tile == tile or (b as Node3D).global_position.distance_to(pos) < Balance.BUILD_MIN_SPACING:
+			return "Too close to another machine"
+	if not inventory.can_afford(Balance.BUILDINGS[type]["cost"]):
+		return "Not enough resources"
+	return ""
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_build(type: String, tile: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var p := player_by_peer(_sender())
+	if p == null:
+		return
+	if build_problem(type, tile, p.global_position) != "":
+		effects.play_at.rpc("deny", p.global_position)
+		return
+	inventory.spend(Balance.BUILDINGS[type]["cost"])
+	_next_building_id += 1
+	building_spawner.spawn({"id": _next_building_id, "type": type, "tile": tile,
+		"pos": planet.to_global(planet.tile_top(tile))})
+	effects.play_at.rpc("build", planet.to_global(planet.tile_top(tile)))
+
+
+func _spawn_building(data: Variant) -> Node:
+	var d: Dictionary = data
+	var b := Building.create(String(d["type"]))
+	b.name = "B%d" % int(d["id"])
+	b.building_id = int(d["id"])
+	b.anchor_tile = int(d["tile"])
+	b.position = d["pos"]
+	return b
+
+
+## Host: a tile broke; machines standing on it sink or get destroyed.
+func _settle_buildings(tile_id: int) -> void:
+	for n: Node in buildings.get_children():
+		var b := n as Building
+		if b.anchor_tile != tile_id:
+			continue
+		var below := planet.tile_below(tile_id)
+		if below >= 0 and planet.is_alive(below):
+			b.anchor_tile = below
+			b.position = planet.to_global(planet.tile_top(below))
+		else:
+			effects.play_at.rpc("pop", b.global_position)
+			b.queue_free()
+
+
 # --- Rocks -------------------------------------------------------------------
 
-func _on_tile_broken(_tile_id: int, layer: int, center: Vector3, normal: Vector3) -> void:
+func _on_tile_broken(tile_id: int, layer: int, center: Vector3, normal: Vector3) -> void:
 	effects.burst(center, normal, layer)
 	if not multiplayer.is_server():
 		return
+	_settle_buildings(tile_id)
 	var info: Dictionary = Balance.LAYERS[layer]
 	var count: int = info["rocks"]
 	var free_slots := Balance.MAX_ROCKS - rocks.get_child_count()
@@ -258,6 +351,9 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_held(delta)
 	_update_rock_sinks()
+	for b: Node in buildings.get_children():
+		if not b.is_queued_for_deletion():
+			(b as Building).host_tick(delta)
 
 
 func _update_held(_delta: float) -> void:

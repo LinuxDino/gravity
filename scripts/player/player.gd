@@ -46,6 +46,7 @@ var _shake: float = 0.0
 var _spaghetti_t: float = 0.0
 var _spaghetti_dir: Vector3 = Vector3.UP
 var _flame: GPUParticles3D
+var build: BuildController
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
@@ -66,6 +67,9 @@ func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
 	_build_flame()
+	build = BuildController.new()
+	build.name = "Build"
+	add_child(build)
 	_apply_color()
 	if is_local():
 		add_to_group("local_player")
