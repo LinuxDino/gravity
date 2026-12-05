@@ -1,0 +1,63 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/asteroid.gd" id="1_script"]
+[ext_resource type="Shader" path="res://shaders/asteroid.gdshader" id="2_rock"]
+[ext_resource type="Shader" path="res://shaders/trail_particle.gdshader" id="3_trail"]
+
+[sub_resource type="SphereMesh" id="SphereMesh_rock"]
+radius = 1.0
+height = 2.0
+radial_segments = 20
+rings = 10
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rock"]
+shader = ExtResource("2_rock")
+
+[sub_resource type="Gradient" id="Gradient_trail"]
+offsets = PackedFloat32Array(0, 0.25, 1)
+colors = PackedColorArray(1, 0.8, 0.55, 1, 1, 0.45, 0.15, 0.6, 0.5, 0.15, 0.6, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_trail"]
+gradient = SubResource("Gradient_trail")
+
+[sub_resource type="Curve" id="Curve_scale"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.1), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_scale"]
+curve = SubResource("Curve_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_trail"]
+emission_shape = 1
+emission_sphere_radius = 0.4
+spread = 180.0
+initial_velocity_min = 0.1
+initial_velocity_max = 0.4
+gravity = Vector3(0, 0, 0)
+scale_min = 0.6
+scale_max = 1.0
+scale_curve = SubResource("CurveTexture_scale")
+color_ramp = SubResource("GradientTexture1D_trail")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_trail"]
+shader = ExtResource("3_trail")
+
+[sub_resource type="QuadMesh" id="QuadMesh_trail"]
+material = SubResource("ShaderMaterial_trail")
+size = Vector2(0.6, 0.6)
+
+[node name="Asteroid" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("SphereMesh_rock")
+material_override = SubResource("ShaderMaterial_rock")
+
+[node name="Trail" type="GPUParticles3D" parent="."]
+amount = 160
+lifetime = 1.6
+fixed_fps = 60
+local_coords = false
+visibility_aabb = AABB(-200, -200, -200, 400, 400, 400)
+process_material = SubResource("ParticleProcessMaterial_trail")
+draw_pass_1 = SubResource("QuadMesh_trail")

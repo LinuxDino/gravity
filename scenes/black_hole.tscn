@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/black_hole.gd" id="1_script"]
+[ext_resource type="Shader" path="res://shaders/black_hole_lensing.gdshader" id="2_lens"]
+
+[sub_resource type="SphereMesh" id="SphereMesh_lens"]
+radius = 28.0
+height = 56.0
+radial_segments = 48
+rings = 24
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_lens"]
+render_priority = -1
+shader = ExtResource("2_lens")
+
+[node name="BlackHole" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Lensing" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("SphereMesh_lens")
+material_override = SubResource("ShaderMaterial_lens")
+
+[node name="DiskLight" type="OmniLight3D" parent="."]
+light_color = Color(1, 0.72, 0.48, 1)
+light_energy = 6.0
+omni_range = 80.0
+omni_attenuation = 1.2

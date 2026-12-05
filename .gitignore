@@ -1,0 +1,15 @@
+# Godot
+.godot/
+*.import.tmp
+/android/
+# Local Godot user/config dirs (sandbox-safe headless runs)
+.godot_home/
+# Builds
+build/
+*.zip
+*.dmg
+# Screenshots from tools/screenshot.sh
+screenshots/
+# OS
+.DS_Store
+Thumbs.db

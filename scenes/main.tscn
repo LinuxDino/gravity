@@ -1,0 +1,63 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Shader" path="res://shaders/starfield_sky.gdshader" id="2_sky"]
+[ext_resource type="PackedScene" path="res://scenes/black_hole.tscn" id="3_hole"]
+[ext_resource type="Script" path="res://scripts/gameplay/asteroid_field.gd" id="4_field"]
+[ext_resource type="Script" path="res://scripts/camera/orbit_camera.gd" id="5_cam"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
+shader = ExtResource("2_sky")
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ShaderMaterial_sky")
+radiance_size = 1
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 2
+ambient_light_color = Color(0.3, 0.32, 0.42, 1)
+ambient_light_energy = 0.25
+reflected_light_source = 1
+tonemap_mode = 4
+glow_enabled = true
+glow_intensity = 0.9
+glow_strength = 1.0
+glow_bloom = 0.04
+glow_blend_mode = 1
+glow_hdr_threshold = 1.0
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="FarStar" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.25, 0.433, 0, 0.866, 0.5, -0.5, -0.433, 0.75, 0, 0, 0)
+light_color = Color(0.7, 0.8, 1, 1)
+light_energy = 0.35
+
+[node name="BlackHole" parent="." instance=ExtResource("3_hole")]
+
+[node name="AsteroidField" type="Node3D" parent="."]
+script = ExtResource("4_field")
+black_hole_path = NodePath("../BlackHole")
+
+[node name="CameraRig" type="Node3D" parent="." node_paths=PackedStringArray("target")]
+script = ExtResource("5_cam")
+target = NodePath("../BlackHole")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+fov = 60.0
+far = 3000.0
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Help" type="Label" parent="HUD"]
+modulate = Color(1, 1, 1, 0.55)
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 1400.0
+offset_bottom = 40.0
