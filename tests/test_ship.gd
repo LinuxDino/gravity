@@ -15,23 +15,14 @@ func _frames(n: int) -> void:
 		await tree.physics_frame
 
 
-func _tile_near(w: World, dir: Vector3) -> int:
-	var target := w.planet.surface_point(dir)
-	var best := -1
-	var best_d := INF
-	for id in w.planet.tile_count():
-		if w.planet.tile_layer(id) == 0 and not w.planet.is_foundation(id):
-			var d := w.planet.to_global(w.planet.tile_top(id)).distance_to(target)
-			if d < best_d:
-				best_d = d
-				best = id
-	return best
+func _tile_near(w: World, dir: Vector3) -> Vector3:
+	return w.ground_point(dir)
 
 
 func _build(w: World, type: String, dir: Vector3) -> Building:
 	var t := _tile_near(w, dir)
 	var p := w.players.get_child(0) as Player
-	p.global_position = w.planet.to_global(w.planet.tile_top(t)) + w.planet.to_global(w.planet.tile_top(t)).normalized() * 3.0
+	p.global_position = t + t.normalized() * 3.0
 	w.request_build(type, t)
 	await _frames(2)
 	return w.buildings.get_child(w.buildings.get_child_count() - 1) as Building

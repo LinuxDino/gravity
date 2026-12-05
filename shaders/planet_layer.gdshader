@@ -1,45 +1,82 @@
 shader_type spatial;
-// Planet layers: 0 crust (dusty rock), 1 mantle (warm rock, glowing veins),
-// 2 deep core (dark crystal, teal glow), 3 exotic core (the indestructible
-// heart). Vertex COLOR.rgb = per-tile shade, COLOR.a = 1 on top faces.
+// Voxel planet surface. Everything is driven by depth (distance from the
+// planet center), so digging reveals strata: dusty crust -> warm mantle with
+// magma veins -> dark crystal deep core -> purple exotic core.
 #include "res://shaders/include/noise.gdshaderinc"
 
-uniform int layer = 0;
+uniform int force_layer = -1;      // >=0 forces one look (used by the core sphere)
+uniform vec3 planet_center = vec3(0.0);
+uniform float r_surface = 60.0;
+uniform float r_mantle = 54.0;
+uniform float r_deep = 45.0;
+uniform float r_core = 36.0;
 
-varying vec3 obj_pos;
+varying vec3 wpos;
+varying vec3 wnrm;
 
 void vertex() {
-	obj_pos = VERTEX;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+float tri_noise(vec3 p, vec3 n, float scale) {
+	vec3 w = pow(abs(n), vec3(4.0));
+	w /= (w.x + w.y + w.z);
+	return value_noise(p.yzx * scale) * w.x + value_noise(p.zxy * scale) * w.y + value_noise(p * scale) * w.z;
 }
 
 void fragment() {
-	vec3 p = obj_pos * 0.08;
-	float detail = fbm3(p * 4.0);
-	float big = fbm3(p * 0.7);
+	vec3 rel = wpos - planet_center;
+	float r = length(rel);
+	vec3 radial = rel / max(r, 0.001);
+	float upness = dot(wnrm, radial);              // 1 = facing up (open sky)
+	float n1 = fbm3(wpos * 0.08);
+	float n2 = tri_noise(wpos, wnrm, 0.9);
+	float n3 = tri_noise(wpos, wnrm, 3.5);
+	int layer = force_layer;
+	if (layer < 0) {
+		float rr = r + (n1 - 0.5) * 1.5;           // wobbly layer boundaries
+		layer = rr > r_mantle ? 0 : (rr > r_deep ? 1 : (rr > r_core ? 2 : 3));
+	}
+	// Strata bands on cut walls.
+	float band = 0.5 + 0.5 * sin(r * 2.3 + n1 * 6.0);
 	vec3 col;
 	vec3 emit = vec3(0.0);
-	float rough = 0.95;
+	float rough = 0.92;
+	float metal = 0.0;
 	if (layer == 0) {
-		float maria = smoothstep(0.45, 0.6, big);
-		col = mix(vec3(0.62, 0.52, 0.58), vec3(0.30, 0.26, 0.34), maria);
-		float speck = smoothstep(0.78, 0.85, value_noise(p * 25.0));
-		col = mix(col, vec3(0.85, 0.72, 0.62), speck * 0.4 * COLOR.a);
+		vec3 dust = vec3(0.74, 0.66, 0.70);
+		vec3 rock = vec3(0.42, 0.36, 0.44);
+		vec3 dark = vec3(0.26, 0.22, 0.30);
+		col = mix(rock, dark, smoothstep(0.35, 0.75, n1));
+		col = mix(col, col * 0.82, band * (1.0 - upness));
+		// Regolith dust settles on upward faces near the original surface.
+		float dusty = smoothstep(0.55, 0.95, upness) * smoothstep(r_surface - 4.0, r_surface - 0.5, r);
+		col = mix(col, dust * (0.9 + 0.2 * n3), dusty);
+		col *= 0.85 + 0.3 * n2;
 	} else if (layer == 1) {
-		col = mix(vec3(0.45, 0.20, 0.14), vec3(0.65, 0.35, 0.18), big);
-		float vein = 1.0 - smoothstep(0.0, 0.06, abs(fbm3(p * 3.0) - 0.5));
-		emit = vec3(1.0, 0.35, 0.08) * vein * 1.6;
+		col = mix(vec3(0.46, 0.20, 0.13), vec3(0.70, 0.38, 0.18), n2);
+		col = mix(col, col * 0.7, band);
+		float vein = 1.0 - smoothstep(0.0, 0.05, abs(fbm3(wpos * 0.25) - 0.5));
+		emit = vec3(1.0, 0.36, 0.07) * vein * 2.2;
+		col = mix(col, vec3(0.15, 0.05, 0.03), vein * 0.6);
 	} else if (layer == 2) {
-		col = mix(vec3(0.10, 0.14, 0.20), vec3(0.18, 0.28, 0.34), big);
-		float crystal = smoothstep(0.62, 0.7, value_noise(p * 12.0));
-		emit = vec3(0.2, 0.9, 1.0) * crystal * 2.0;
-		rough = 0.4;
+		col = mix(vec3(0.07, 0.10, 0.15), vec3(0.16, 0.24, 0.30), n2);
+		col = mix(col, col * 0.75, band);
+		float crystal = smoothstep(0.66, 0.74, tri_noise(wpos, wnrm, 1.6));
+		col = mix(col, vec3(0.3, 0.85, 1.0), crystal * 0.6);
+		emit = vec3(0.15, 0.8, 1.0) * crystal * 2.5;
+		rough = mix(0.6, 0.15, crystal);
+		metal = crystal * 0.4;
 	} else {
-		col = vec3(0.35, 0.1, 0.5);
-		emit = vec3(0.7, 0.2, 1.0) * (0.6 + 0.8 * detail);
+		col = vec3(0.30, 0.08, 0.46);
+		float swirl = fbm3(wpos * 0.15 + vec3(TIME * 0.05));
+		emit = vec3(0.7, 0.2, 1.0) * (0.5 + 1.2 * swirl);
 		rough = 0.2;
+		metal = 0.3;
 	}
-	col *= (0.8 + 0.4 * detail) * COLOR.rgb;
 	ALBEDO = col;
 	EMISSION = emit;
 	ROUGHNESS = rough;
+	METALLIC = metal;
 }

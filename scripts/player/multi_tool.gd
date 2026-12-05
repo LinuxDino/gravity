@@ -13,9 +13,7 @@ const GRAB_SOUND := preload("res://audio/sfx/kenney/forceField_000.ogg")
 
 var player: Player
 var _world: World
-var _send_t: float = 0.0
-var _accum: float = 0.0
-var _tile: int = -1
+var _dig_t: float = 0.0
 var _grab_cooldown: float = 0.0
 ## What the crosshair is on (local player only, for the HUD).
 var aim_state: int = Aim.NONE
@@ -51,10 +49,12 @@ func world() -> World:
 
 
 func _physics_process(delta: float) -> void:
-	if player.is_local() and world() != null and not WorldHud.menu_open and not (player.build and player.build.active):
+	var online := multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+	if online and player.is_local() and world() != null and not WorldHud.menu_open and not (player.build and player.build.active):
 		_local_input(delta)
 	elif player.is_local():
 		player.mining = false
+		_dig_t = 0.0
 
 
 func _process(_delta: float) -> void:
@@ -120,20 +120,23 @@ func _local_input(delta: float) -> void:
 		player.mining = true
 		var collider: Object = hit.get("collider")
 		if collider is Planet and from.distance_to(hit["position"]) <= Balance.MINE_RANGE:
-			player.beam_end = hit["position"]
-			var tile := (collider as Planet).tile_from_shape(int(hit["shape"]))
-			if tile != _tile:
-				_flush_mining()
-				_tile = tile
-			_accum += delta * Balance.MINE_DPS * world().upgrades.factor("mining")
-			_send_t -= delta
-			if _send_t <= 0.0:
-				_flush_mining()
+			var planet := collider as Planet
+			var at: Vector3 = hit["position"]
+			player.beam_end = at
+			_dig_t -= delta
+			if _dig_t <= 0.0:
+				_dig_t = Balance.DIG_INTERVAL
+				var center := at + dir * 0.35
+				if planet.is_diggable(center):
+					var layer := clampi(planet.layer_at(center), 0, 2)
+					var r := Balance.MINE_RADIUS * Balance.LAYER_DIG_SCALE[layer] * sqrt(world().upgrades.factor("mining"))
+					if not multiplayer.is_server():
+						planet.predict_dig(center, r) # instant, the host's edit will match
+					world().request_dig.rpc_id(1, center, r)
 		else:
 			player.beam_end = hit["position"] if hit else from + dir * Balance.MINE_RANGE
 	else:
 		player.mining = false
-		_flush_mining()
 
 
 func near_ship() -> Ship:
@@ -148,18 +151,11 @@ func _classify(hit: Dictionary, from: Vector3, dir: Vector3) -> int:
 		return Aim.HOLDING
 	var collider: Object = hit.get("collider")
 	if collider is Planet and from.distance_to(hit["position"]) <= Balance.MINE_RANGE:
-		var tile := (collider as Planet).tile_from_shape(int(hit["shape"]))
-		return Aim.FOUNDATION if (collider as Planet).is_foundation(tile) else Aim.TILE
+		var at: Vector3 = hit["position"]
+		return Aim.TILE if (collider as Planet).is_diggable(at + dir * 0.35) else Aim.FOUNDATION
 	if _rock_in_aim(hit, from, dir):
 		return Aim.ROCK
 	return Aim.NONE
-
-
-func _flush_mining() -> void:
-	if _tile >= 0 and _accum > 0.0:
-		world().request_mine.rpc_id(1, _tile, _accum)
-	_accum = 0.0
-	_send_t = 0.1
 
 
 ## Rock under the crosshair, or the closest one roughly in front of you.

@@ -15,24 +15,14 @@ func _frames(n: int) -> void:
 		await tree.physics_frame
 
 
-## A buildable crust tile near the player, away from the foundation.
-func _tile_near(w: World, dir: Vector3) -> int:
-	var target := w.planet.surface_point(dir)
-	var best := -1
-	var best_d := INF
-	for id in w.planet.tile_count():
-		if w.planet.tile_layer(id) != 0 or w.planet.is_foundation(id):
-			continue
-		var d := w.planet.to_global(w.planet.tile_top(id)).distance_to(target)
-		if d < best_d:
-			best_d = d
-			best = id
-	return best
+## A buildable ground point near the player, away from the foundation.
+func _tile_near(w: World, dir: Vector3) -> Vector3:
+	return w.ground_point(dir)
 
 
-func _place(w: World, type: String, tile: int) -> Building:
+func _place(w: World, type: String, tile: Vector3) -> Building:
 	var p := w.players.get_child(0) as Player
-	p.global_position = w.planet.to_global(w.planet.tile_top(tile)) + p.global_position.normalized() * 3.0
+	p.global_position = tile + p.global_position.normalized() * 3.0
 	assert_eq(w.build_problem(type, tile, p.global_position), "", "can build " + type)
 	var before := w.buildings.get_child_count()
 	w.request_build(type, tile)
@@ -44,33 +34,24 @@ func _place(w: World, type: String, tile: int) -> Building:
 func test_cannot_build_on_foundation_or_without_money() -> void:
 	var w: World = await _world()
 	var p := w.players.get_child(0) as Player
-	var found := -1
-	for id in w.planet.tile_count():
-		if w.planet.is_foundation(id):
-			found = id
-			break
+	var found := w.planet.surface_point(Vector3(0.03, 1, 0))
 	assert_true(w.build_problem("miner", found, p.global_position) != "", "foundation blocked")
 	w.inventory.from_dict({})
 	var t := _tile_near(w, Vector3(0.3, 1, 0.3))
-	p.global_position = w.planet.to_global(w.planet.tile_top(t))
+	p.global_position = t
 	assert_eq(w.build_problem("miner", t, p.global_position), "Not enough resources")
 	Net.end_session()
 
 
-func test_auto_miner_mines_and_sinks() -> void:
+func test_auto_miner_digs_a_shaft_and_sinks() -> void:
 	var w: World = await _world()
 	var tile := _tile_near(w, Vector3(0.5, 1, -0.3))
 	var m: Building = await _place(w, "miner", tile)
-	var before := w.planet.alive_count()
-	await _frames(400)
-	assert_true(w.planet.alive_count() < before, "miner broke tiles (%d -> %d)" % [before, w.planet.alive_count()])
+	var r0 := m.global_position.length()
+	await _frames(60 * 8)
+	assert_true(w.planet.removed_volume > 20.0, "miner dug (%f m3)" % w.planet.removed_volume)
 	assert_true(w.rocks.get_child_count() > 0, "rocks produced")
-	# Break its anchor: it must sink one layer.
-	var anchor := m.anchor_tile
-	w.planet.damage_tile(anchor, 999.0)
-	await _frames(2)
-	if is_instance_valid(m):
-		assert_eq(w.planet.tile_layer(m.anchor_tile), w.planet.tile_layer(anchor) + 1, "sank a layer")
+	assert_true(m.global_position.length() < r0 - 1.0, "sank into its shaft (%f -> %f)" % [r0, m.global_position.length()])
 	Net.end_session()
 
 
@@ -82,7 +63,7 @@ func test_cannon_fires_rocks_into_the_hole() -> void:
 	await _frames(5)
 	var m0 := w.hole.mass
 	for i in 3:
-		w._on_tile_broken(0, 0, c.intake_point() + Vector3(0, 0.3, 0), Vector3.UP)
+		w.spawn_rocks(c.intake_point() + Vector3(0, 0.3, 0), Vector3.UP, 0, 4)
 	# Drop them straight into the hopper.
 	for r: Node in w.rocks.get_children():
 		(r as Rock).global_position = c.intake_point()
@@ -97,7 +78,7 @@ func test_magnet_pulls_rocks_to_cannon() -> void:
 	var c := await _place(w, "cannon", _tile_near(w, Vector3(0.35, 1, 0.0))) as SnackCannon
 	var mg := await _place(w, "magnet", _tile_near(w, Vector3(0.35, 1, 0.12)))
 	w.compressor.state = Compressor.State.DONE # nothing to fire at: rocks pile up at the hopper
-	w._on_tile_broken(0, 0, mg.global_position + mg.surface_up() * 3.0 + Vector3(2, 0, 0), mg.surface_up())
+	w.spawn_rocks(mg.global_position + mg.surface_up() * 3.0 + Vector3(2, 0, 0), mg.surface_up(), 0, 4)
 	await _frames(3)
 	var r := w.rocks.get_child(0) as Rock
 	var d0 := r.global_position.distance_to(c.intake_point())

@@ -24,7 +24,7 @@ static func advance(step: int, w: World, p: Player) -> int:
 	var ok := false
 	match String(STEPS[step]["done"]):
 		"moved": ok = p.global_position.distance_to(p.spawn_point) > 4.0
-		"mined": ok = w.planet.alive_count() < w.planet.tile_count()
+		"mined": ok = w.planet.removed_volume > 0.0
 		"grabbed": ok = p.held_rock_name != ""
 		"fed": ok = w.compressor.mass_fed > 0.0
 		"hole": ok = w.hole.active or w.compressor.state != Compressor.State.CHARGING

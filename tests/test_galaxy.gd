@@ -19,23 +19,14 @@ func _world() -> World:
 	return w
 
 
-func _tile_near(w: World, dir: Vector3) -> int:
-	var target := w.planet.surface_point(dir)
-	var best := -1
-	var best_d := INF
-	for id in w.planet.tile_count():
-		if w.planet.tile_layer(id) == 0 and not w.planet.is_foundation(id):
-			var d := w.planet.to_global(w.planet.tile_top(id)).distance_to(target)
-			if d < best_d:
-				best_d = d
-				best = id
-	return best
+func _tile_near(w: World, dir: Vector3) -> Vector3:
+	return w.ground_point(dir)
 
 
 func test_drones_tow_rocks_into_the_hole() -> void:
 	var w: World = await _world()
 	var t := _tile_near(w, Vector3(0.4, 1, 0.3))
-	(w.players.get_child(0) as Player).global_position = w.planet.to_global(w.planet.tile_top(t)) * 1.05
+	(w.players.get_child(0) as Player).global_position = t * 1.05
 	w.request_build("dronebay", t)
 	await _frames(2)
 	# A loose rock out in space.

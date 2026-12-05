@@ -25,9 +25,10 @@ for who in ("host", "client"):
     print(f"{who}: max players={players}, voice frames received={voice}")
     if players != 2: print(f"FAIL {who}: players={players}"); ok = False
     if voice <= 0: print(f"FAIL {who}: no voice received"); ok = False
-    tiles = min(r["tiles_alive"] for r in reports)
+    dug = max(r["planet_removed"] for r in reports)
     rocks = max(r["rocks"] for r in reports)
-    print(f"{who}: tiles alive (min)={tiles}, rocks seen (max)={rocks}")
+    print(f"{who}: planet dug (max)={dug} m3, rocks seen (max)={rocks}")
+    if dug <= 0: print(f"FAIL {who}: no digging seen"); ok = False
     if rocks <= 0: print(f"FAIL {who}: no rocks (client mining didn't reach the host or didn't sync)"); ok = False
 print("NET SMOKE: PASS" if ok else "NET SMOKE: FAIL")
 sys.exit(0 if ok else 1)

@@ -1,7 +1,7 @@
 class_name Building
 extends Node3D
-## Base for placeable machines. Sits on a planet tile (anchor_tile); when that
-## tile breaks it sinks to the tile below, or is destroyed if there is none.
+## Base for placeable machines. Sits on the ground; when the ground under it
+## is dug away the host slides it down onto the new ground.
 ## Logic runs on the host (host_tick); position/aim/working are synced.
 
 const SCRIPTS := {
@@ -18,7 +18,6 @@ const SCRIPTS := {
 
 @export var building_id: int = 0
 @export var type: String = ""
-@export var anchor_tile: int = -1
 @export var aim: Vector3 = Vector3.ZERO
 @export var working: bool = false
 
@@ -63,7 +62,7 @@ func _add_sync() -> void:
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
-	for prop in [":position", ":anchor_tile", ":aim", ":working"]:
+	for prop in [":position", ":aim", ":working"]:
 		var path := NodePath("." + prop)
 		cfg.add_property(path)
 		cfg.property_set_spawn(path, true)

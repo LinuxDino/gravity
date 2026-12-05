@@ -1,17 +1,22 @@
 class_name Planet
 extends StaticBody3D
-## Destructible planet: layers (crust, mantle, deep core) made of cube-sphere
-## tiles. Each tile is a little prism with its own convex collision. Mining a
-## tile breaks it into loose rocks. The host owns tile state and broadcasts
-## removals; late joiners get the list of removed tiles.
+## Smooth, diggable voxel planet (surface nets over per-chunk density grids).
+## Digging carves spheres out of the density field: `density = max(density,
+## r - |p - c|)`. That's idempotent, so the same edit can be applied by the
+## digging client (instant feedback) and again by the host broadcast.
+## Layers are just depth: crust, mantle, deep core, exotic core (indestructible).
+## The host decides what really happened (removed volume -> rocks).
 
-signal tile_broken(tile_id: int, layer: int, center: Vector3, normal: Vector3)
+signal dug(center: Vector3, radius: float, removed: float, layer: int)
 
-const FACE_NORMALS: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
-const FACE_A: Array[Vector3] = [Vector3.BACK, Vector3.FORWARD, Vector3.RIGHT, Vector3.RIGHT, Vector3.RIGHT, Vector3.LEFT]
-const FACE_B: Array[Vector3] = [Vector3.UP, Vector3.UP, Vector3.BACK, Vector3.FORWARD, Vector3.UP, Vector3.UP]
+const CHUNK := 16
+const VOXEL := 1.0
+const GRID_MIN := -4             # chunk index range [-4, 3] covers -64..64 m
+const GRID_MAX := 3
+const PAD := 3                   # (CHUNK + 3)^3 samples per chunk
 const LAYER_SHADER := preload("res://shaders/planet_layer.gdshader")
-const CORE_RADIUS_FACTOR := 1.0
+## Densities are clamped to this range (keeps snapshots small).
+const D_CLAMP := 4.0
 
 @export var radius: float = Balance.PLANET_RADIUS
 @export var surface_gravity: float = Balance.PLANET_GRAVITY
@@ -19,117 +24,80 @@ const CORE_RADIUS_FACTOR := 1.0
 @export var foundation_dir: Vector3 = Vector3.UP
 @export var build_collision: bool = true
 
-var n: int = Balance.TILES_PER_EDGE
-var alive: PackedByteArray
-var damage: Dictionary = {}           # tile id -> damage taken
-var _owner_to_tile: Dictionary = {}   # shape owner -> tile id
-var _tile_to_owner: PackedInt32Array
-var _meshes: Array[MeshInstance3D] = []
-var _materials: Array[ShaderMaterial] = []
-var _core_mesh: MeshInstance3D
+## Solid volume removed so far (m^3), synced from the host.
+var removed_volume: float = 0.0
+var initial_volume: float = 1.0
 var _base_gravity: float = Balance.PLANET_GRAVITY
-var _alive_count: int = 0
+var _noise: FastNoiseLite
+var _buffers: Dictionary = {}      # Vector3i -> PackedFloat32Array
+var _modified: Dictionary = {}     # Vector3i -> true (edited since start)
+var _nodes: Dictionary = {}        # Vector3i -> MeshInstance3D
+var _shapes: Dictionary = {}       # Vector3i -> CollisionShape3D
+var _dirty: Dictionary = {}        # Vector3i -> true (needs remesh)
+var _material: ShaderMaterial
+
+
+## Collision layer bit used only by the planet (ground raycasts ignore ships etc).
+const GROUND_LAYER := 16
 
 
 func _ready() -> void:
 	add_to_group(Gravity.GROUP)
-	var total := Balance.LAYERS.size() * 6 * n * n
-	alive.resize(total)
-	alive.fill(1)
-	_alive_count = total
+	collision_layer = 1 | GROUND_LAYER
 	_base_gravity = surface_gravity
-	_tile_to_owner.resize(total)
-	_tile_to_owner.fill(-1)
-	for l in Balance.LAYERS.size():
-		var mat := ShaderMaterial.new()
-		mat.shader = LAYER_SHADER
-		mat.set_shader_parameter("layer", l)
-		_materials.append(mat)
-		for f in 6:
-			var mi := MeshInstance3D.new()
-			mi.name = "L%dF%d" % [l, f]
-			mi.material_override = mat
-			add_child(mi)
-			_meshes.append(mi)
+	_noise = FastNoiseLite.new()
+	_noise.seed = 1337
+	_noise.frequency = 0.035
+	_noise.fractal_octaves = 3
+	_material = ShaderMaterial.new()
+	_material.shader = LAYER_SHADER
+	initial_volume = 4.0 / 3.0 * PI * (pow(radius, 3.0) - pow(core_radius(), 3.0))
 	_build_core()
-	for l in Balance.LAYERS.size():
-		for f in 6:
-			_rebuild_mesh(l, f)
-	if build_collision:
-		for id in total:
-			_add_tile_collision(id)
+	for cx in range(GRID_MIN, GRID_MAX + 1):
+		for cy in range(GRID_MIN, GRID_MAX + 1):
+			for cz in range(GRID_MIN, GRID_MAX + 1):
+				var k := Vector3i(cx, cy, cz)
+				if _chunk_touches_surface(k):
+					_ensure_buffer(k)
+					_dirty[k] = true
+	_flush_dirty(INF)
 
 
-# --- Queries -------------------------------------------------------------------
-
-func tile_count() -> int:
-	return alive.size()
-
-
-func alive_count() -> int:
-	return _alive_count
+func _process(_delta: float) -> void:
+	if not _dirty.is_empty():
+		_flush_dirty(6)
 
 
-## Share of the planet's tiles that are gone (0..1).
+# --- Queries ------------------------------------------------------------------
+
+func core_radius() -> float:
+	return float(Balance.LAYERS[Balance.LAYERS.size() - 1]["inner"])
+
+
+## 0 crust, 1 mantle, 2 deep core, 3 exotic core.
+func layer_at(world_pos: Vector3) -> int:
+	var r := to_local(world_pos).length()
+	for i in Balance.LAYERS.size():
+		if r >= float(Balance.LAYERS[i]["inner"]):
+			return i
+	return Balance.LAYERS.size()
+
+
 func eaten_fraction() -> float:
-	return 1.0 - float(_alive_count) / float(maxi(alive.size(), 1))
+	return clampf(removed_volume / maxf(initial_volume, 1.0), 0.0, 1.0)
 
 
-func tile_id(layer: int, face: int, i: int, j: int) -> int:
-	return ((layer * 6 + face) * n + i) * n + j
+## Can this point be dug? (not the foundation, not the exotic core)
+func is_diggable(world_pos: Vector3) -> bool:
+	return not is_foundation_point(world_pos) and to_local(world_pos).length() > core_radius() + 1.0
 
 
-func tile_coords(id: int) -> Vector4i:
-	var j := id % n
-	var i := (id / n) % n
-	var f := (id / (n * n)) % 6
-	var l := id / (n * n * 6)
-	return Vector4i(l, f, i, j)
-
-
-func tile_layer(id: int) -> int:
-	return id / (n * n * 6)
-
-
-func is_alive(id: int) -> bool:
-	return id >= 0 and id < alive.size() and alive[id] == 1
-
-
-## Tile hit by a ray (from a physics result's shape index), or -1.
-func tile_from_shape(shape_index: int) -> int:
-	if shape_index < 0:
-		return -1
-	var owner_id := shape_find_owner(shape_index)
-	return int(_owner_to_tile.get(owner_id, -1))
-
-
-## Alive and nothing on top of it (outermost layer, or the tile above is gone).
-func is_exposed(id: int) -> bool:
-	if not is_alive(id):
+func is_foundation_point(world_pos: Vector3) -> bool:
+	var p := to_local(world_pos)
+	var axis := foundation_dir.normalized()
+	if p.dot(axis) <= 0.0:
 		return false
-	var c := tile_coords(id)
-	return c.x == 0 or not is_alive(tile_id(c.x - 1, c.y, c.z, c.w))
-
-
-## The tile directly underneath (next layer in), or -1.
-func tile_below(id: int) -> int:
-	var c := tile_coords(id)
-	if c.x + 1 >= Balance.LAYERS.size():
-		return -1
-	return tile_id(c.x + 1, c.y, c.z, c.w)
-
-
-func is_foundation(id: int) -> bool:
-	var c := tile_coords(id)
-	var dir := _dir(c.y, (c.z + 0.5) / n * 2.0 - 1.0, (c.w + 0.5) / n * 2.0 - 1.0)
-	return dir.distance_to(foundation_dir.normalized()) * radius < Balance.FOUNDATION_RADIUS
-
-
-## Center of the tile's top surface (local space) and its outward normal.
-func tile_top(id: int) -> Vector3:
-	var c := tile_coords(id)
-	var dir := _dir(c.y, (c.z + 0.5) / n * 2.0 - 1.0, (c.w + 0.5) / n * 2.0 - 1.0)
-	return dir * float(Balance.LAYERS[c.x]["outer"])
+	return (p - axis * p.dot(axis)).length() < Balance.FOUNDATION_RADIUS
 
 
 func gravity_at(world_pos: Vector3) -> Vector3:
@@ -140,170 +108,261 @@ func surface_point(dir: Vector3, height: float = 0.0) -> Vector3:
 	return global_position + dir.normalized() * (radius + height)
 
 
-## List of removed tiles (for late joiners / saves).
-func removed_tiles() -> PackedInt32Array:
-	var out := PackedInt32Array()
-	for id in alive.size():
-		if alive[id] == 0:
-			out.append(id)
-	return out
+## Raycast from outside toward the center: where's the ground now?
+func ground_hit(dir: Vector3, from_height: float = 40.0) -> Dictionary:
+	var d := dir.normalized()
+	var from := global_position + d * (radius + from_height)
+	var q := PhysicsRayQueryParameters3D.create(from, global_position, GROUND_LAYER)
+	return get_world_3d().direct_space_state.intersect_ray(q)
 
 
-# --- Host-side mining ------------------------------------------------------------
+# --- Digging --------------------------------------------------------------------
 
-## Apply mining damage. Returns true if the tile broke. Host only.
-func damage_tile(id: int, amount: float) -> bool:
-	if not is_alive(id) or is_foundation(id):
-		return false
-	var hp: float = Balance.LAYERS[tile_layer(id)]["hp"]
-	damage[id] = float(damage.get(id, 0.0)) + amount
-	if damage[id] >= hp:
-		damage.erase(id)
-		remove_tile.rpc(id)
-		return true
-	return false
+## Host: dig and tell everyone. Returns removed volume (m^3).
+func dig(center: Vector3, r: float) -> float:
+	var removed := _apply_edit(center, r)
+	removed_volume += removed
+	_update_gravity()
+	apply_edit.rpc(center, r, removed_volume)
+	if removed > 0.0:
+		dug.emit(center, r, removed, layer_at(center))
+	return removed
 
 
-@rpc("authority", "call_local", "reliable")
-func remove_tile(id: int) -> void:
-	if not is_alive(id):
-		return
-	alive[id] = 0
-	_alive_count -= 1
-	# Less planet, less gravity (but keep it walkable).
-	surface_gravity = _base_gravity * lerpf(1.0, Balance.MIN_GRAVITY_FRACTION, eaten_fraction())
-	var c := tile_coords(id)
-	_rebuild_mesh(c.x, c.y)
-	var owner_id := _tile_to_owner[id]
-	if owner_id != -1:
-		remove_shape_owner(owner_id)
-		_owner_to_tile.erase(owner_id)
-		_tile_to_owner[id] = -1
-	var top := tile_top(id)
-	tile_broken.emit(id, c.x, to_global(top), (global_basis * top).normalized())
-
-
-## Remove many tiles at once, locally (loading a save). Rebuilds meshes once.
-func apply_removed(ids: PackedInt32Array) -> void:
-	var dirty := {}
-	for id in ids:
-		if not is_alive(id):
-			continue
-		alive[id] = 0
-		_alive_count -= 1
-		var owner_id := _tile_to_owner[id]
-		if owner_id != -1:
-			remove_shape_owner(owner_id)
-			_owner_to_tile.erase(owner_id)
-			_tile_to_owner[id] = -1
-		var c := tile_coords(id)
-		dirty[Vector2i(c.x, c.y)] = true
-	for k: Vector2i in dirty:
-		_rebuild_mesh(k.x, k.y)
-	surface_gravity = _base_gravity * lerpf(1.0, Balance.MIN_GRAVITY_FRACTION, eaten_fraction())
-
-
+## Everyone else: apply the host's edit (idempotent with a local prediction).
 @rpc("authority", "call_remote", "reliable")
-func sync_removed(ids: PackedInt32Array) -> void:
-	apply_removed(ids)
+func apply_edit(center: Vector3, r: float, total_removed: float) -> void:
+	_apply_edit(center, r)
+	removed_volume = total_removed
+	_update_gravity()
 
 
-
-# --- Geometry -----------------------------------------------------------------
-
-func _dir(face: int, u: float, v: float) -> Vector3:
-	# Tangent warp makes cube-sphere tiles roughly equal in size.
-	var uu := tan(u * PI / 4.0)
-	var vv := tan(v * PI / 4.0)
-	return (FACE_NORMALS[face] + FACE_A[face] * uu + FACE_B[face] * vv).normalized()
+## Client-side prediction: carve now; the host's broadcast will match.
+func predict_dig(center: Vector3, r: float) -> void:
+	_apply_edit(center, r)
 
 
-func _corners(face: int, i: int, j: int) -> Array[Vector3]:
-	var u0 := float(i) / n * 2.0 - 1.0
-	var u1 := float(i + 1) / n * 2.0 - 1.0
-	var v0 := float(j) / n * 2.0 - 1.0
-	var v1 := float(j + 1) / n * 2.0 - 1.0
-	return [_dir(face, u0, v0), _dir(face, u1, v0), _dir(face, u1, v1), _dir(face, u0, v1)]
+func _apply_edit(center_world: Vector3, r: float) -> float:
+	var c := to_local(center_world)
+	var lo := c - Vector3.ONE * (r + 2.0)
+	var hi := c + Vector3.ONE * (r + 2.0)
+	var removed := 0.0
+	var axis := foundation_dir.normalized()
+	var core := core_radius() + 1.0
+	var s := CHUNK + PAD
+	for cx in range(_chunk_of(lo.x), _chunk_of(hi.x) + 1):
+		for cy in range(_chunk_of(lo.y), _chunk_of(hi.y) + 1):
+			for cz in range(_chunk_of(lo.z), _chunk_of(hi.z) + 1):
+				if cx < GRID_MIN or cx > GRID_MAX or cy < GRID_MIN or cy > GRID_MAX or cz < GRID_MIN or cz > GRID_MAX:
+					continue
+				var k := Vector3i(cx, cy, cz)
+				var buf := _ensure_buffer(k)
+				var origin := Vector3(k) * CHUNK * VOXEL
+				var changed := false
+				var x0 := maxi(int(floor((c.x - r - 2.0 - origin.x) / VOXEL)) + 1, 0)
+				var x1 := mini(int(ceil((c.x + r + 2.0 - origin.x) / VOXEL)) + 1, s - 1)
+				var y0 := maxi(int(floor((c.y - r - 2.0 - origin.y) / VOXEL)) + 1, 0)
+				var y1 := mini(int(ceil((c.y + r + 2.0 - origin.y) / VOXEL)) + 1, s - 1)
+				var z0 := maxi(int(floor((c.z - r - 2.0 - origin.z) / VOXEL)) + 1, 0)
+				var z1 := mini(int(ceil((c.z + r + 2.0 - origin.z) / VOXEL)) + 1, s - 1)
+				for z in range(z0, z1 + 1):
+					for y in range(y0, y1 + 1):
+						for x in range(x0, x1 + 1):
+							var p := origin + Vector3(x - 1, y - 1, z - 1) * VOXEL
+							var carve := r - p.distance_to(c)
+							if carve <= -D_CLAMP:
+								continue
+							if p.length() < core:
+								continue
+							var along := p.dot(axis)
+							if along > 0.0 and (p - axis * along).length() < Balance.FOUNDATION_RADIUS:
+								continue
+							var i := (z * s + y) * s + x
+							var old := buf[i]
+							var nv := clampf(maxf(old, carve), -D_CLAMP, D_CLAMP)
+							if nv != old:
+								buf[i] = nv
+								changed = true
+								# Count each sample once: only the chunk's own (unpadded) samples.
+								if old < 0.0 and nv >= 0.0 and x >= 1 and x <= CHUNK and y >= 1 and y <= CHUNK and z >= 1 and z <= CHUNK:
+									removed += VOXEL * VOXEL * VOXEL
+				if changed:
+					_buffers[k] = buf
+					_modified[k] = true
+					_dirty[k] = true
+	return removed
 
 
-func _rebuild_mesh(layer: int, face: int) -> void:
-	var outer: float = Balance.LAYERS[layer]["outer"]
-	var inner: float = Balance.LAYERS[layer]["inner"]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var any := false
-	for i in n:
-		for j in n:
-			var id := tile_id(layer, face, i, j)
-			if alive[id] == 0:
-				continue
-			any = true
-			var d := _corners(face, i, j)
-			var shade := 0.85 + 0.3 * fposmod(sin(float(id) * 12.9898) * 43758.5453, 1.0)
-			var top: Array[Vector3] = [d[0] * outer, d[1] * outer, d[2] * outer, d[3] * outer]
-			var bot: Array[Vector3] = [d[0] * inner, d[1] * inner, d[2] * inner, d[3] * inner]
-			var center := (top[0] + top[2]) * 0.5
-			_quad(st, top[0], top[1], top[2], top[3], center.normalized(), Color(shade, shade, shade, 1.0))
-			_quad(st, bot[3], bot[2], bot[1], bot[0], -center.normalized(), Color(0.4, 0.4, 0.4, 0.0))
-			for k in 4:
-				var k2 := (k + 1) % 4
-				var mid := (top[k] + top[k2] + bot[k] + bot[k2]) * 0.25
-				var out_n := (mid - center.normalized() * mid.dot(center.normalized())).normalized()
-				_quad(st, top[k], bot[k], bot[k2], top[k2], out_n, Color(shade * 0.6, shade * 0.6, shade * 0.6, 0.0))
-	var mi := _meshes[layer * 6 + face]
-	mi.mesh = st.commit() if any else null
+func _chunk_of(v: float) -> int:
+	return int(floor(v / (CHUNK * VOXEL)))
 
 
-## Adds a flat quad, fixing winding so the face points along `normal`.
-func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal: Vector3, col: Color) -> void:
-	var tri_n := (b - a).cross(c - a)
-	if tri_n.dot(normal) > 0.0:
-		# Godot's front faces are clockwise: flip.
-		var t := b
-		b = d
-		d = t
-	st.set_normal(normal)
-	st.set_color(col)
-	st.add_vertex(a)
-	st.add_vertex(b)
-	st.add_vertex(c)
-	st.add_vertex(a)
-	st.add_vertex(c)
-	st.add_vertex(d)
+func _update_gravity() -> void:
+	surface_gravity = _base_gravity * lerpf(1.0, Balance.MIN_GRAVITY_FRACTION, eaten_fraction())
 
 
-func _add_tile_collision(id: int) -> void:
-	var c := tile_coords(id)
-	var d := _corners(c.y, c.z, c.w)
-	var outer: float = Balance.LAYERS[c.x]["outer"]
-	var inner: float = Balance.LAYERS[c.x]["inner"]
-	var pts := PackedVector3Array()
-	for k in 4:
-		pts.append(d[k] * outer)
-		pts.append(d[k] * inner)
-	var shape := ConvexPolygonShape3D.new()
-	shape.points = pts
-	var owner_id := create_shape_owner(self)
-	shape_owner_add_shape(owner_id, shape)
-	_owner_to_tile[owner_id] = id
-	_tile_to_owner[id] = owner_id
+# --- Density field ---------------------------------------------------------------
+
+func _base_density(p: Vector3) -> float:
+	var d := p.length() - radius + _noise.get_noise_3dv(p) * 1.4
+	return clampf(d, -D_CLAMP, D_CLAMP)
+
+
+func _chunk_touches_surface(k: Vector3i) -> bool:
+	var center := (Vector3(k) + Vector3.ONE * 0.5) * CHUNK * VOXEL
+	var half_diag := sqrt(3.0) * 0.5 * CHUNK * VOXEL + 2.0
+	var r := center.length()
+	return r - half_diag < radius + 2.5 and r + half_diag > radius - 2.5
+
+
+func _ensure_buffer(k: Vector3i) -> PackedFloat32Array:
+	if _buffers.has(k):
+		return _buffers[k]
+	var s := CHUNK + PAD
+	var buf := PackedFloat32Array()
+	buf.resize(s * s * s)
+	var origin := Vector3(k) * CHUNK * VOXEL
+	for z in s:
+		for y in s:
+			for x in s:
+				buf[(z * s + y) * s + x] = _base_density(origin + Vector3(x - 1, y - 1, z - 1) * VOXEL)
+	_buffers[k] = buf
+	return buf
+
+
+# --- Meshing ------------------------------------------------------------------------
+
+func _flush_dirty(budget: float) -> void:
+	var done := 0
+	for k: Vector3i in _dirty.keys():
+		if done >= budget:
+			break
+		_dirty.erase(k)
+		_remesh(k)
+		done += 1
+
+
+## Remesh everything still pending right now (tests, loading).
+func flush_now() -> void:
+	_flush_dirty(INF)
+
+
+func _remesh(k: Vector3i) -> void:
+	var m := SurfaceNets.build(_buffers[k], CHUNK, VOXEL)
+	var verts: PackedVector3Array = m["vertices"]
+	var idx: PackedInt32Array = m["indices"]
+	var mi := _nodes.get(k) as MeshInstance3D
+	if idx.is_empty():
+		if mi:
+			mi.mesh = null
+		if _shapes.has(k):
+			(_shapes[k] as CollisionShape3D).shape = null
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = m["normals"]
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if mi == null:
+		mi = MeshInstance3D.new()
+		mi.name = "C%d_%d_%d" % [k.x + 10, k.y + 10, k.z + 10]
+		mi.material_override = _material
+		mi.position = Vector3(k) * CHUNK * VOXEL
+		add_child(mi)
+		_nodes[k] = mi
+	mi.mesh = mesh
+	if build_collision:
+		var cs := _shapes.get(k) as CollisionShape3D
+		if cs == null:
+			cs = CollisionShape3D.new()
+			cs.position = mi.position
+			add_child(cs)
+			_shapes[k] = cs
+		var faces := PackedVector3Array()
+		faces.resize(idx.size())
+		for i in idx.size():
+			faces[i] = verts[idx[i]]
+		var shape := ConcavePolygonShape3D.new()
+		shape.backface_collision = true
+		shape.set_faces(faces)
+		cs.shape = shape
 
 
 func _build_core() -> void:
-	var inner: float = Balance.LAYERS[Balance.LAYERS.size() - 1]["inner"]
 	var mesh := SphereMesh.new()
-	mesh.radius = inner
-	mesh.height = inner * 2.0
-	_core_mesh = MeshInstance3D.new()
-	_core_mesh.name = "ExoticCore"
-	_core_mesh.mesh = mesh
+	mesh.radius = core_radius() + 0.5
+	mesh.height = mesh.radius * 2.0
+	mesh.radial_segments = 48
+	mesh.rings = 24
+	var core := MeshInstance3D.new()
+	core.name = "ExoticCore"
+	core.mesh = mesh
 	var mat := ShaderMaterial.new()
 	mat.shader = LAYER_SHADER
-	mat.set_shader_parameter("layer", 3)
-	_core_mesh.material_override = mat
-	add_child(_core_mesh)
+	mat.set_shader_parameter("force_layer", 3)
+	core.material_override = mat
+	add_child(core)
 	var cs := CollisionShape3D.new()
 	var sh := SphereShape3D.new()
-	sh.radius = inner
+	sh.radius = core_radius() + 0.5
 	cs.shape = sh
 	add_child(cs)
+
+
+# --- Snapshots (saves, late joiners) -------------------------------------------
+
+## Edited chunks as compressed int8 densities (base64 for JSON saves).
+func snapshot() -> Dictionary:
+	var out := {}
+	for k: Vector3i in _modified:
+		out["%d,%d,%d" % [k.x, k.y, k.z]] = Marshalls.raw_to_base64(encode_chunk(_buffers[k]))
+	return {"removed": removed_volume, "chunks": out}
+
+
+func restore(snap: Dictionary) -> void:
+	var chunks: Dictionary = snap.get("chunks", {})
+	for key: String in chunks:
+		var parts := key.split(",")
+		apply_chunk(Vector3i(int(parts[0]), int(parts[1]), int(parts[2])), Marshalls.base64_to_raw(chunks[key]))
+	removed_volume = float(snap.get("removed", 0.0))
+	_update_gravity()
+
+
+static func encode_chunk(buf: PackedFloat32Array) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(buf.size())
+	for i in buf.size():
+		b.encode_s8(i, int(round(clampf(buf[i], -D_CLAMP, D_CLAMP) / D_CLAMP * 127.0)))
+	return b.compress(FileAccess.COMPRESSION_ZSTD)
+
+
+func apply_chunk(k: Vector3i, compressed: PackedByteArray) -> void:
+	var s := CHUNK + PAD
+	var raw := compressed.decompress(s * s * s, FileAccess.COMPRESSION_ZSTD)
+	var buf := PackedFloat32Array()
+	buf.resize(s * s * s)
+	for i in buf.size():
+		buf[i] = raw.decode_s8(i) / 127.0 * D_CLAMP
+	_buffers[k] = buf
+	_modified[k] = true
+	_dirty[k] = true
+
+
+## Host -> late joiner: one RPC per edited chunk (keeps messages small).
+func send_state_to(peer: int) -> void:
+	for k: Vector3i in _modified:
+		receive_chunk.rpc_id(peer, k, encode_chunk(_buffers[k]))
+	receive_removed.rpc_id(peer, removed_volume)
+
+
+@rpc("authority", "call_remote", "reliable")
+func receive_chunk(k: Vector3i, data: PackedByteArray) -> void:
+	apply_chunk(k, data)
+
+
+@rpc("authority", "call_remote", "reliable")
+func receive_removed(total: float) -> void:
+	removed_volume = total
+	_update_gravity()

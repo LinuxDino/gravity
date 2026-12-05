@@ -7,7 +7,8 @@ extends Node
 var player: Player
 var active: bool = false
 var index: int = 0
-var target_tile: int = -1
+var target_point: Vector3 = Vector3.ZERO
+var has_target: bool = false
 var problem: String = ""
 var _ghost: Building
 
@@ -68,14 +69,13 @@ func _process(_delta: float) -> void:
 	var from := player.camera.global_position
 	var q := PhysicsRayQueryParameters3D.create(from, from + player.aim_direction() * Balance.BUILD_RANGE, 1, [player.get_rid()])
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
-	target_tile = -1
-	if hit and hit["collider"] is Planet:
-		target_tile = w.planet.tile_from_shape(int(hit["shape"]))
-	if target_tile >= 0:
+	has_target = hit and hit["collider"] is Planet
+	if has_target:
+		target_point = hit["position"]
 		_ghost.visible = true
-		_ghost.position = w.planet.to_global(w.planet.tile_top(target_tile))
+		_ghost.position = target_point
 		_ghost.align_to_surface()
-		problem = w.build_problem(selected_type(), target_tile, player.global_position)
+		problem = w.build_problem(selected_type(), target_point, player.global_position)
 		_ghost.preview_ok = problem == ""
 	else:
 		_ghost.visible = false
@@ -83,7 +83,7 @@ func _process(_delta: float) -> void:
 
 	if Input.is_action_just_pressed("tool_primary"):
 		if problem == "":
-			w.request_build.rpc_id(1, selected_type(), target_tile)
+			w.request_build.rpc_id(1, selected_type(), target_point)
 		else:
 			AudioDirector.ui_sound(preload("res://audio/ui/error_002.ogg"))
 	elif Input.is_action_just_pressed("tool_secondary"):

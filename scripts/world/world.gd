@@ -59,7 +59,7 @@ func _ready() -> void:
 	building_spawner.spawn_function = _spawn_building
 	ship_spawner.spawn_function = _spawn_ship
 	Net.session_started.connect(_on_session_started)
-	planet.tile_broken.connect(_on_tile_broken)
+	planet.dug.connect(_on_dug)
 	compressor.collapse_started.connect(_on_collapse_started)
 	compressor.collapsed.connect(_on_collapsed)
 	hole.popped.connect(_on_hole_popped)
@@ -89,6 +89,18 @@ func _on_session_started() -> void:
 			_dev_hole.call_deferred()
 		if "--dev-machines" in OS.get_cmdline_user_args():
 			_dev_machines.call_deferred()
+		if "--dev-dig" in OS.get_cmdline_user_args():
+			(func() -> void:
+				# A crater down to the mantle and a sloped tunnel next to spawn.
+				var c := planet.surface_point(Vector3(0.35, 1, -0.3), -1.0)
+				for i in 14:
+					planet.dig(c - c.normalized() * i * 0.9, 4.5 - i * 0.12)
+				var t := planet.surface_point(Vector3(0.05, 1, -0.32), -1.0)
+				var down := -t.normalized()
+				var fwd := down.cross(Vector3.RIGHT).normalized()
+				for i in 16:
+					planet.dig(t + down * i * 0.6 + fwd * i * 0.5, 1.6)
+				planet.flush_now()).call_deferred()
 		if "--dev-dyson" in OS.get_cmdline_user_args():
 			(func() -> void:
 				planet_goal_done = true
@@ -127,25 +139,17 @@ func _dev_hole() -> void:
 	compressor.state = Compressor.State.DONE
 	for i in 4:
 		var dir := Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)).normalized()
-		_on_tile_broken(0, i % 3, planet.surface_point(dir, 2.0), dir)
+		spawn_rocks(planet.surface_point(dir, 2.0), dir, i % 3, 4)
 
 
 ## Dev/screenshot shortcut: a half-built pad plus a finished ship next to it.
 func _dev_ship(board: bool = false) -> void:
 	inventory.from_dict({"rock": 300, "metal": 300, "crystal": 100, "plate": 10, "circuit": 4})
-	var target := planet.surface_point(Vector3(-0.3, 1, 0.25))
-	var best := -1
-	var best_d := INF
-	for id in planet.tile_count():
-		if planet.tile_layer(id) == 0 and not planet.is_foundation(id):
-			var d := planet.to_global(planet.tile_top(id)).distance_to(target)
-			if d < best_d:
-				best_d = d
-				best = id
+	var target := ground_point(Vector3(-0.3, 1, 0.25))
 	var p := player_by_peer(multiplayer.get_unique_id())
 	if p:
 		p.global_position = target + target.normalized() * 2.0
-	request_build("launchpad", best)
+	request_build("launchpad", target)
 	var up := target.normalized()
 	var side := up.cross(Vector3.FORWARD).normalized()
 	var fwd := side.cross(up).normalized()
@@ -165,18 +169,10 @@ func _dev_machines() -> void:
 	var spots := [Vector3(0.12, 1, -0.32), Vector3(0.28, 1, -0.3), Vector3(0.2, 1, -0.45)]
 	var types := ["magnet", "cannon", "miner"]
 	for i in 3:
-		var target := planet.surface_point(spots[i])
-		var best := -1
-		var best_d := INF
-		for id in planet.tile_count():
-			if planet.tile_layer(id) == 0 and not planet.is_foundation(id):
-				var d := planet.to_global(planet.tile_top(id)).distance_to(target)
-				if d < best_d:
-					best_d = d
-					best = id
+		var target := ground_point(spots[i])
 		if p:
 			p.global_position = target + target.normalized() * 2.0
-		request_build(types[i], best)
+		request_build(types[i], target)
 	if p:
 		p.global_position = spawn_point(0)
 
@@ -187,9 +183,9 @@ func save_data() -> Dictionary:
 	var bs: Array = []
 	for n: Node in buildings.get_children():
 		var b := n as Building
-		bs.append({"type": b.type, "tile": b.anchor_tile})
+		bs.append({"type": b.type, "pos": SaveGame.vec_to_array(b.global_position)})
 	return {
-		"planet_removed": Array(planet.removed_tiles()),
+		"planet": planet.snapshot(),
 		"compressor": {"mass_fed": compressor.mass_fed, "target_mass": compressor.target_mass, "state": compressor.state},
 		"hole": {"active": hole.active, "mass": hole.mass, "position": SaveGame.vec_to_array(hole.global_position)},
 		"inventory": inventory.to_dict(),
@@ -212,9 +208,10 @@ func save_game() -> bool:
 func load_game(d: Dictionary) -> void:
 	if d.is_empty() or not multiplayer.is_server():
 		return
-	planet.apply_removed(PackedInt32Array(d.get("planet_removed", [])))
+	planet.restore(d.get("planet", {}))
+	planet.flush_now()
 	for id in multiplayer.get_peers():
-		planet.sync_removed.rpc_id(id, planet.removed_tiles())
+		planet.send_state_to(id)
 	var c: Dictionary = d.get("compressor", {})
 	compressor.mass_fed = float(c.get("mass_fed", 0.0))
 	compressor.target_mass = float(c.get("target_mass", compressor.target_mass))
@@ -245,12 +242,12 @@ func load_game(d: Dictionary) -> void:
 	if bool(h.get("active", false)):
 		_activate_hole.rpc(SaveGame.array_to_vec(h.get("position")), float(h.get("mass", Balance.HOLE_START_MASS)))
 	for b: Dictionary in d.get("buildings", []):
-		var tile := int(b.get("tile", -1))
-		if planet.is_alive(tile):
+		var pos_arr: Array = b.get("pos", [])
+		if pos_arr.size() == 3:
 			_next_building_id += 1
-			building_spawner.spawn({"id": _next_building_id, "type": String(b.get("type")), "tile": tile,
-				"pos": planet.to_global(planet.tile_top(tile))})
-	if universe > 1 and d.get("planet_removed", []).is_empty():
+			building_spawner.spawn({"id": _next_building_id, "type": String(b.get("type")),
+				"pos": SaveGame.array_to_vec(pos_arr)})
+	if universe > 1 and (d.get("planet", {}) as Dictionary).is_empty():
 		hud.show_message("UNIVERSE #%d\nSame job, new planet. Snack Corp kept your upgrades." % universe, 6.0)
 	else:
 		hud.show_message("Welcome back. The void missed you.", 4.0)
@@ -260,9 +257,7 @@ func load_game(d: Dictionary) -> void:
 
 func _on_peer_connected(id: int) -> void:
 	add_player(id)
-	var removed := planet.removed_tiles()
-	if not removed.is_empty():
-		planet.sync_removed.rpc_id(id, removed)
+	planet.send_state_to(id)
 
 
 func add_player(id: int) -> void:
@@ -326,17 +321,15 @@ func _sender() -> int:
 	return s if s != 0 else multiplayer.get_unique_id()
 
 
+## A player's drill: carve a sphere (the digging client already predicted it).
 @rpc("any_peer", "call_local", "reliable")
-func request_mine(tile_id: int, amount: float) -> void:
+func request_dig(center: Vector3, r: float) -> void:
 	if not multiplayer.is_server():
 		return
 	var p := player_by_peer(_sender())
-	if p == null or not planet.is_alive(tile_id):
+	if p == null or p.global_position.distance_to(center) > Balance.MINE_RANGE + 6.0:
 		return
-	var top := planet.to_global(planet.tile_top(tile_id))
-	if p.global_position.distance_to(top) > Balance.MINE_RANGE + 8.0:
-		return
-	planet.damage_tile(tile_id, clampf(amount, 0.0, 1.0))
+	planet.dig(center, clampf(r, 0.2, Balance.DIG_RADIUS_MAX))
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -584,19 +577,16 @@ func on_ship_complete(pad: LaunchPad) -> void:
 	spawn_ship(pad.spawn_transform())
 	_milestone.rpc("ship")
 
-## Why a building can't go on this tile ("" = it can).
-func build_problem(type: String, tile: int, from: Vector3) -> String:
+## Why a building can't go at this ground point ("" = it can).
+func build_problem(type: String, point: Vector3, from: Vector3) -> String:
 	if not Balance.BUILDINGS.has(type):
 		return "Unknown building"
-	if not planet.is_alive(tile):
-		return "Nothing to build on"
-	if planet.is_foundation(tile):
+	if planet.is_foundation_point(point):
 		return "Snack Corp foundation (no building)"
-	var pos := planet.to_global(planet.tile_top(tile))
-	if from.distance_to(pos) > Balance.BUILD_RANGE + 4.0:
+	if from.distance_to(point) > Balance.BUILD_RANGE + 4.0:
 		return "Too far"
 	for b: Node in buildings.get_children():
-		if (b as Building).anchor_tile == tile or (b as Node3D).global_position.distance_to(pos) < Balance.BUILD_MIN_SPACING:
+		if (b as Node3D).global_position.distance_to(point) < Balance.BUILD_MIN_SPACING:
 			return "Too close to another machine"
 	if type == "launchpad" and launch_pad() != null:
 		return "Only one Launch Pad"
@@ -610,20 +600,19 @@ func build_problem(type: String, tile: int, from: Vector3) -> String:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func request_build(type: String, tile: int) -> void:
+func request_build(type: String, point: Vector3) -> void:
 	if not multiplayer.is_server():
 		return
 	var p := player_by_peer(_sender())
 	if p == null:
 		return
-	if build_problem(type, tile, p.global_position) != "":
+	if build_problem(type, point, p.global_position) != "":
 		effects.play_at.rpc("deny", p.global_position)
 		return
 	inventory.spend(Balance.BUILDINGS[type]["cost"])
 	_next_building_id += 1
-	building_spawner.spawn({"id": _next_building_id, "type": type, "tile": tile,
-		"pos": planet.to_global(planet.tile_top(tile))})
-	effects.play_at.rpc("build", planet.to_global(planet.tile_top(tile)))
+	building_spawner.spawn({"id": _next_building_id, "type": type, "pos": point})
+	effects.play_at.rpc("build", point)
 
 
 func _spawn_building(data: Variant) -> Node:
@@ -631,42 +620,70 @@ func _spawn_building(data: Variant) -> Node:
 	var b := Building.create(String(d["type"]))
 	b.name = "B%d" % int(d["id"])
 	b.building_id = int(d["id"])
-	b.anchor_tile = int(d["tile"])
 	b.position = d["pos"]
 	return b
 
 
-## Host: a tile broke; machines standing on it sink or get destroyed.
-func _settle_buildings(tile_id: int) -> void:
+## Ground under the surface point in this direction (or the nominal surface).
+func ground_point(dir: Vector3) -> Vector3:
+	var hit := planet.ground_hit(dir)
+	return hit["position"] if hit else planet.surface_point(dir)
+
+
+## Host: machines whose ground got dug away slide down to the new ground.
+func _settle_buildings() -> void:
 	for n: Node in buildings.get_children():
 		var b := n as Building
-		if b.anchor_tile != tile_id:
+		if b == null or b.is_queued_for_deletion():
 			continue
-		var below := planet.tile_below(tile_id)
-		if below >= 0 and planet.is_alive(below):
-			b.anchor_tile = below
-			b.position = planet.to_global(planet.tile_top(below))
-		else:
-			effects.play_at.rpc("pop", b.global_position)
-			b.queue_free()
+		var dir := (b.global_position - planet.global_position).normalized()
+		var hit := planet.ground_hit(dir)
+		if hit.is_empty():
+			continue
+		var ground: Vector3 = hit["position"]
+		var gap := (b.global_position - planet.global_position).length() - (ground - planet.global_position).length()
+		if gap > 0.6:
+			b.position = ground
+		elif gap < -3.0:
+			b.position = ground # buried by something? pop back on top
 
 
 # --- Rocks -------------------------------------------------------------------
 
-func _on_tile_broken(tile_id: int, layer: int, center: Vector3, normal: Vector3) -> void:
-	effects.burst(center, normal, layer)
+var _dig_acc: Array[float] = [0.0, 0.0, 0.0]
+var _settle_t: float = 0.0
+
+
+## Host: the planet lost volume. Every ROCK_VOLUME of it becomes a rock.
+func _on_dug(center: Vector3, r: float, removed: float, layer: int) -> void:
 	if not multiplayer.is_server():
 		return
-	_settle_buildings(tile_id)
-	var info: Dictionary = Balance.LAYERS[layer]
-	var count: int = info["rocks"]
+	layer = clampi(layer, 0, 2)
+	_dig_acc[layer] += removed
+	var n := 0
+	while _dig_acc[layer] >= Balance.ROCK_VOLUME and n < 4:
+		_dig_acc[layer] -= Balance.ROCK_VOLUME
+		n += 1
+	if n > 0:
+		var up := (center - planet.global_position).normalized()
+		spawn_rocks(center + up * (r * 0.6), up, layer, n)
+	_settle_t = minf(_settle_t, 0.2)
+
+
+## Host: spawn loose rocks of a layer, popping out along `normal`.
+func spawn_rocks(center: Vector3, normal: Vector3, layer: int, count: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var info: Dictionary = Balance.LAYERS[clampi(layer, 0, 2)]
 	var free_slots := Balance.MAX_ROCKS - rocks.get_child_count()
 	var spawn_n := clampi(count, 0, maxi(free_slots, 1))
+	if spawn_n <= 0:
+		return
 	var mass_each: float = float(info["rock_mass"]) * count / spawn_n
 	for i in spawn_n:
-		var jitter := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 1.5
-		var pos := center + normal * 1.6 + jitter
-		var vel := normal * randf_range(3.0, 7.0) + jitter * 1.5
+		var jitter := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.6
+		var pos := center + normal * 0.8 + jitter
+		var vel := normal * randf_range(3.0, 6.0) + jitter * 2.0
 		if hole.active and center.distance_to(hole.global_position) < minf(hole.horizon_radius * Balance.TIDAL_FACTOR, Balance.TIDAL_MAX_REACH):
 			vel += (hole.global_position - center).normalized() * 8.0
 		_next_rock_id += 1
@@ -697,6 +714,10 @@ func _physics_process(delta: float) -> void:
 	for b: Node in buildings.get_children():
 		if not b.is_queued_for_deletion():
 			(b as Building).host_tick(delta)
+	_settle_t -= delta
+	if _settle_t <= 0.0:
+		_settle_t = 0.5
+		_settle_buildings()
 	if hole.active:
 		# Float higher as it grows (smoothly).
 		var up := compressor.global_basis.y
@@ -715,21 +736,24 @@ func _physics_process(delta: float) -> void:
 		_check_milestones()
 
 
-## The hole tears exposed tiles off the planet when it gets big enough.
-func _tidal_strip(dt: float) -> void:
+## The hole tears ground off the planet when it gets big enough.
+func _tidal_strip(_dt: float) -> void:
 	if not hole.active:
 		return
 	var reach := minf(hole.horizon_radius * Balance.TIDAL_FACTOR, Balance.TIDAL_MAX_REACH)
 	var hp := hole.global_position
-	if hp.length() - planet.radius > reach:
+	var below := (hp - planet.global_position).normalized()
+	if (hp - planet.global_position).length() - planet.radius > reach:
 		return
-	for id in planet.tile_count():
-		if not planet.is_exposed(id) or planet.is_foundation(id):
+	for i in Balance.TIDAL_DIGS:
+		var dir := (below + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.35).normalized()
+		var hit := planet.ground_hit(dir)
+		if hit.is_empty():
 			continue
-		var top := planet.to_global(planet.tile_top(id))
-		var d := top.distance_to(hp)
-		if d < reach:
-			planet.damage_tile(id, Balance.TIDAL_DPS * dt * (1.0 + (reach - d) / reach * 3.0))
+		var at: Vector3 = hit["position"]
+		var d := at.distance_to(hp)
+		if d < reach and planet.is_diggable(at):
+			planet.dig(at, Balance.TIDAL_RADIUS * (1.0 + (reach - d) / reach))
 
 
 ## Machines run faster while the team has energy.
@@ -851,16 +875,14 @@ func _check_milestones() -> void:
 		_milestone.rpc("planet_goal")
 
 
-## The crust gives way: a ring of exposed tiles breaks at once.
+## The crust gives way: big chunks collapse at once.
 func _quake() -> void:
 	_milestone.rpc("quake")
-	var candidates: Array[int] = []
-	for id in planet.tile_count():
-		if planet.is_exposed(id) and not planet.is_foundation(id):
-			candidates.append(id)
-	candidates.shuffle()
-	for i in mini(Balance.QUAKE_TILES, candidates.size()):
-		planet.damage_tile(candidates[i], 999.0)
+	for i in Balance.QUAKE_DIGS:
+		var dir := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized()
+		var hit := planet.ground_hit(dir)
+		if hit and planet.is_diggable(hit["position"]):
+			planet.dig(hit["position"], randf_range(2.5, 4.5))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1084,7 +1106,7 @@ func _print_smoke_report() -> void:
 		"players": players.get_child_count(),
 		"names": names,
 		"voice_frames": voice_frames,
-		"tiles_alive": planet.alive_count(),
+		"planet_removed": snappedf(planet.removed_volume, 0.1),
 		"rocks": rocks.get_child_count(),
 		"compressor_mass": compressor.mass_fed,
 		"ship_pos": SaveGame.vec_to_array(ships.get_child(0).global_position) if ships.get_child_count() > 0 else [],

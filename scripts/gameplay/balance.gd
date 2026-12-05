@@ -11,10 +11,23 @@ const LAYERS: Array = [
 	{"name": "Mantle", "outer": 54.0, "inner": 45.0, "hp": 3.5, "rocks": 5, "rock_mass": 1.6},
 	{"name": "Deep Core", "outer": 45.0, "inner": 36.0, "hp": 5.0, "rocks": 5, "rock_mass": 2.5},
 ]
-## Tiles per cube face edge (6 * N * N tiles per layer).
-const TILES_PER_EDGE := 16
-## Tiles closer than this to the compressor can't be mined ("Snack Corp foundation").
+## Ground closer than this to the compressor axis can't be dug ("Snack Corp foundation").
 const FOUNDATION_RADIUS := 9.0
+
+# --- Digging (smooth voxel planet) -----------------------------------------------
+## The drill carves a sphere this big every DIG_INTERVAL seconds.
+const MINE_RADIUS := 1.15
+const DIG_INTERVAL := 0.12
+const DIG_RADIUS_MAX := 2.6
+## Deeper layers are harder: drill radius multiplier per layer.
+const LAYER_DIG_SCALE: Array[float] = [1.0, 0.85, 0.7]
+## Every this many m^3 dug out becomes one loose rock.
+const ROCK_VOLUME := 14.0
+const MINER_INTERVAL := 0.45
+const MINER_RADIUS_DIG := 1.4
+const TIDAL_DIGS := 3
+const TIDAL_RADIUS := 1.6
+const QUAKE_DIGS := 30
 
 # --- Tools -------------------------------------------------------------------
 const MINE_RANGE := 14.0
