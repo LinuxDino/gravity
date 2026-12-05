@@ -56,19 +56,46 @@ func _fire(r: Rock, target: Vector3, w: World) -> void:
 
 
 func _build_visuals() -> void:
-	_mesh(self, cyl(1.3, 1.5, 0.5), _mat("base", Color("#2E2B38")), Vector3(0, 0.25, 0))
+	const CREAM := PropModels.CREAM
+	const ORANGE := PropModels.ORANGE
+	const GRAPHITE := PropModels.GRAPHITE
+	var dark := _mat("graphite", GRAPHITE, 0.0, 0.6)
+	# Ring base with a hazard band.
+	_upright(self, _vloft("can_base", [[0.0, 1.55], [0.25, 1.6], [0.5, 1.4], [0.7, 1.0]],
+		func(z: float, _x: float, _y: float) -> Color: return ORANGE if z > 0.22 and z < 0.36 else GRAPHITE), Vector3.ZERO)
 	_turret = Node3D.new()
 	_turret.position = Vector3(0, 1.4, 0)
 	add_child(_turret)
-	_mesh(_turret, sphere(0.9), _mat("body", Color("#EDE6D6")), Vector3.ZERO)
-	_mesh(_turret, cyl(0.32, 0.42, 2.6), _mat("barrel", Color("#2E2B38"), 0.0, 0.8), Vector3(0, 0, -1.4), Vector3(PI / 2, 0, 0))
-	_mesh(_turret, torus(0.32, 0.5), _mat("ring", Color("#FF7A1A"), 2.0), Vector3(0, 0, -2.7), Vector3(PI / 2, 0, 0))
+	# Dome housing (cream, graphite rim) on the turret.
+	_upright(_turret, _vloft("can_dome", [[-0.7, 0.95], [-0.5, 1.05], [0.1, 1.0], [0.5, 0.75], [0.8, 0.3]],
+		func(z: float, _x: float, _y: float) -> Color: return GRAPHITE if z < -0.45 else CREAM), Vector3.ZERO)
+	# Barrel along -Z: breech, cooling rings, flared orange muzzle.
+	var barrel := _vloft("can_barrel", [[0.0, 0.5], [0.4, 0.42], [0.6, 0.36], [2.3, 0.32], [2.5, 0.42], [2.75, 0.5], [2.85, 0.4]],
+		func(z: float, _x: float, _y: float) -> Color:
+			if z > 2.35:
+				return ORANGE
+			if z > 0.8 and z < 2.1 and fmod(z, 0.4) < 0.1:
+				return CREAM
+			return GRAPHITE)
+	_mesh(_turret, barrel, _painted(), Vector3(0, 0.1, -0.2), Vector3(0, PI, 0))
+	_mesh(_turret, torus(0.28, 0.36), _mat("ring", ORANGE, 2.0), Vector3(0, 0.1, -3.02), Vector3(PI / 2, 0, 0))
+	# Sight + side fins.
+	_mesh(_turret, box(Vector3(0.12, 0.3, 0.5)), dark, Vector3(0, 1.0, -0.2))
+	for x: float in [-1.0, 1.0]:
+		_mesh(_turret, box(Vector3(0.1, 0.55, 0.9)), _mat("orange", ORANGE), Vector3(x * 0.98, 0.0, 0.2))
 	_muzzle = Marker3D.new()
-	_muzzle.position = Vector3(0, 0, -3.0)
+	_muzzle.position = Vector3(0, 0.1, -3.2)
 	_turret.add_child(_muzzle)
-	# Hopper (funnel) on the side.
-	_mesh(self, cyl(1.0, 0.4, 1.0), _mat("hopper", Color("#EDE6D6"), 0.0, 0.6), Vector3(1.9, 1.0, 0))
-	_mesh(self, torus(0.85, 1.05), _mat("hopglow", Color("#4CD3FF"), 2.5), Vector3(1.9, 1.5, 0))
+	# Hopper funnel on the side, fed by a chute.
+	_upright(self, _vloft("can_hopper", [[0.3, 0.3], [0.7, 0.4], [1.2, 0.95], [1.4, 1.05], [1.47, 0.95], [1.1, 0.72]],
+		func(z: float, x: float, y: float) -> Color:
+			if Vector2(x, y).length() < 0.9 and z > 1.0:
+				return GRAPHITE.darkened(0.5)
+			if z > 1.2:
+				return ORANGE
+			return CREAM if z > 0.6 else GRAPHITE), Vector3(1.9, 0.0, 0))
+	_mesh(self, cyl(0.06, 0.06, 0.6), dark, Vector3(1.9, 0.15, 0))
+	_mesh(self, torus(0.95, 1.05), _mat("hopglow", PropModels.CYAN, 2.5), Vector3(1.9, 1.45, 0))
 	_hopper = Marker3D.new()
 	_hopper.position = Vector3(1.9, 1.6, 0)
 	add_child(_hopper)

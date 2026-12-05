@@ -43,14 +43,32 @@ func _nearest_cannon() -> SnackCannon:
 
 
 func _build_visuals() -> void:
-	_mesh(self, cyl(0.9, 1.1, 0.4), _mat("base", Color("#2E2B38")), Vector3(0, 0.2, 0))
-	_mesh(self, cyl(0.2, 0.3, 3.0), _mat("pole", Color("#2E2B38"), 0.0, 0.8), Vector3(0, 1.8, 0))
-	# The silly horseshoe magnet on top.
-	_mesh(self, torus(0.5, 0.85), _mat("red", Color(0.95, 0.15, 0.15)), Vector3(0, 3.7, 0), Vector3(PI / 2, 0, 0))
-	_mesh(self, box(Vector3(0.36, 0.4, 0.36)), _mat("tips", Color("#EDE6D6"), 0.0, 0.9), Vector3(-0.67, 3.25, 0))
-	_mesh(self, box(Vector3(0.36, 0.4, 0.36)), _mat("tips", Color("#EDE6D6"), 0.0, 0.9), Vector3(0.67, 3.25, 0))
-	_ring = _mesh(self, torus(1.4, 1.55), _mat("glow", Color("#4CD3FF"), 3.0), Vector3(0, 1.0, 0))
-	_ring2 = _mesh(self, torus(1.9, 2.0), _mat("glow", Color("#4CD3FF"), 3.0), Vector3(0, 0.6, 0))
+	const CREAM := PropModels.CREAM
+	const ORANGE := PropModels.ORANGE
+	const GRAPHITE := PropModels.GRAPHITE
+	var dark := _mat("graphite", GRAPHITE, 0.0, 0.6)
+	# Base + coil column (graphite with copper windings and an orange collar).
+	_upright(self, _vloft("mag_base", [[0.0, 1.2], [0.2, 1.25], [0.4, 1.0], [0.55, 0.55]],
+		func(z: float, _x: float, _y: float) -> Color: return ORANGE if z > 0.15 and z < 0.27 else GRAPHITE), Vector3.ZERO)
+	_upright(self, _vloft("mag_col", [[0.5, 0.42], [1.0, 0.36], [2.4, 0.3], [2.75, 0.42], [2.95, 0.3]],
+		func(z: float, _x: float, _y: float) -> Color:
+			if z > 2.55:
+				return ORANGE
+			if z > 0.8 and z < 2.3 and fmod(z, 0.14) < 0.08:
+				return Color("#C8743A")
+			return GRAPHITE), Vector3.ZERO)
+	# The big silly horseshoe: a red arch of segments with cream pole tips.
+	var red := _mat("red", Color("#E8383D"), 0.0, 0.15)
+	const R := 0.72
+	for i in 11:
+		var t := float(i) / 10.0 * PI
+		_mesh(self, sphere(0.27), red, Vector3(cos(t) * R, 3.35 + sin(t) * R, 0))
+	for x: float in [-R, R]:
+		_mesh(self, cyl(0.27, 0.27, 0.5), red, Vector3(x, 3.1, 0))
+		_mesh(self, cyl(0.28, 0.28, 0.3), _mat("tips", CREAM, 0.0, 0.9), Vector3(x, 2.72, 0))
+	# Field rings.
+	_ring = _mesh(self, torus(1.4, 1.52), _mat("glow", PropModels.CYAN, 3.0), Vector3(0, 1.0, 0))
+	_ring2 = _mesh(self, torus(1.9, 1.98), _mat("glow", PropModels.CYAN, 3.0), Vector3(0, 0.6, 0))
 
 
 func _animate(delta: float) -> void:

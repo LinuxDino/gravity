@@ -125,6 +125,39 @@ func _mat(key: String, color: Color, emission: float = 0.0, metallic: float = 0.
 	return m
 
 
+## Vertex-painted material for lofted parts (ghost while previewing).
+func _painted() -> Material:
+	if preview:
+		return _ghost_mat
+	if not _mats.has("_painted"):
+		_mats["_painted"] = ShipModel.default_materials()["painted"]
+	return _mats["_painted"]
+
+
+static var _loft_cache: Dictionary = {}
+
+## Round loft along +Y (rings [y, radius]), painted by height; cached per key.
+func _vloft(key: String, rings: Array, paint: Callable) -> Mesh:
+	if not _loft_cache.has(key):
+		# Subdivide so painted stripes resolve (colours live on vertices).
+		var dense: Array = []
+		for i in rings.size() - 1:
+			var a: Array = rings[i]
+			var b: Array = rings[i + 1]
+			var n := maxi(1, ceili(absf(float(b[0]) - float(a[0])) / 0.035))
+			for k in n:
+				var t := float(k) / n
+				dense.append([lerpf(a[0], b[0], t), lerpf(a[1], b[1], t)])
+		dense.append(rings[rings.size() - 1])
+		_loft_cache[key] = PropModels.vloft(dense, paint)
+	return _loft_cache[key]
+
+
+## Place a +Y loft (built along Z) upright.
+func _upright(parent: Node3D, mesh: Mesh, pos: Vector3) -> MeshInstance3D:
+	return _mesh(parent, mesh, _painted(), pos, Vector3(-PI / 2, 0, 0))
+
+
 func _mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh

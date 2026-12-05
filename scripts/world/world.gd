@@ -213,6 +213,7 @@ func _dev_machines() -> void:
 		if p:
 			p.global_position = target + target.normalized() * 2.0
 		request_build(types[i], target)
+		print("DEV machine %s at %s" % [types[i], target])
 	if p:
 		p.global_position = spawn_point(0)
 
