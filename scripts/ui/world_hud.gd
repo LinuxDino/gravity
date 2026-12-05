@@ -686,16 +686,16 @@ func _build_pause() -> void:
 	_pause = UIKit.panel("MenuPanel")
 	_pause.visible = false
 	add_child(_pause)
-	_pause.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE, Control.PRESET_MODE_MINSIZE)
-	_pause.offset_left = 80
-	_pause.offset_top = 80
-	_pause.offset_bottom = -80
+	_pause.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE)
+	_pause.offset_left = 120
+	_pause.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_pause.custom_minimum_size = Vector2(520, 0)
 	var v := UIKit.vbox(12)
 	_pause.add_child(v)
 	v.add_child(UIKit.label("Paused", "H1Label"))
 	var note := UIKit.label("The universe doesn't pause. Neither does the hole.", "Body2Label")
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(460, 0)
 	v.add_child(note)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 16)
@@ -827,6 +827,27 @@ func show_ending(universe: int) -> void:
 	var dark := ColorRect.new()
 	dark.color = Color(0.027, 0.024, 0.059, 0)
 	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# A new universe: warm core glow, violet haze, newborn stars (fades in with COLOR.a).
+	var sh := Shader.new()
+	sh.code = """shader_type canvas_item;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void fragment() {
+	vec2 uv = (UV - 0.5) * vec2(1.78, 1.0);
+	float r = length(uv);
+	vec3 col = COLOR.rgb;
+	col += vec3(0.45, 0.16, 0.6) * exp(-r * 2.2) * 0.55;
+	col += vec3(1.0, 0.48, 0.1) * exp(-r * 6.0) * (0.55 + 0.08 * sin(TIME * 1.3));
+	vec2 cells = vec2(160.0, 90.0);
+	vec2 g = floor(UV * cells);
+	vec2 f = fract(UV * cells) - vec2(h(g + 7.0), h(g + 13.0)) * 0.6 - 0.2;
+	float star = step(0.985, h(g)) * smoothstep(0.12, 0.0, length(f * vec2(1.78, 1.0)));
+	star *= (0.55 + 0.45 * sin(TIME * 2.0 + h(g + 3.0) * 30.0)) * smoothstep(0.15, 0.45, r);
+	col += vec3(1.0, 0.92, 0.85) * star * 0.9;
+	COLOR = vec4(col, COLOR.a);
+}"""
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	dark.material = mat
 	layer.add_child(dark)
 	var v := UIKit.vbox(18)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
