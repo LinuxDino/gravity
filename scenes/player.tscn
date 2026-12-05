@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/voice/voice_chat.gd" id="2_voice"]
+[ext_resource type="Script" path="res://scripts/player/multi_tool.gd" id="3_tool"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.45
@@ -73,6 +74,50 @@ top_radius = 0.17
 bottom_radius = 0.2
 height = 0.4
 
+[sub_resource type="StandardMaterial3D" id="Mat_beam"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(1, 0.75, 0.4, 1)
+disable_receive_shadows = true
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_beam"]
+material = SubResource("Mat_beam")
+top_radius = 0.05
+bottom_radius = 0.05
+height = 1.0
+radial_segments = 8
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="Mat_tractor"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(0.25, 0.8, 1, 0.5)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_tractor"]
+material = SubResource("Mat_tractor")
+top_radius = 0.18
+bottom_radius = 0.06
+height = 1.0
+radial_segments = 10
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_tool"]
+material = SubResource("Mat_suit")
+size = Vector3(0.14, 0.16, 0.42)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_barrel"]
+material = SubResource("Mat_grey")
+top_radius = 0.035
+bottom_radius = 0.05
+height = 0.3
+
+[sub_resource type="SphereMesh" id="SphereMesh_tip"]
+material = SubResource("Mat_visor")
+radius = 0.05
+height = 0.1
+
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_player"]
 properties/0/path = NodePath(".:position")
 properties/0/spawn = true
@@ -89,6 +134,15 @@ properties/3/replication_mode = 2
 properties/4/path = NodePath(".:display_name")
 properties/4/spawn = true
 properties/4/replication_mode = 2
+properties/5/path = NodePath(".:mining")
+properties/5/spawn = true
+properties/5/replication_mode = 2
+properties/6/path = NodePath(".:beam_end")
+properties/6/spawn = true
+properties/6/replication_mode = 1
+properties/7/path = NodePath(".:jetting")
+properties/7/spawn = true
+properties/7/replication_mode = 2
 
 [node name="Player" type="CharacterBody3D"]
 floor_max_angle = 0.9
@@ -111,6 +165,41 @@ unit_size = 6.0
 max_distance = 90.0
 attenuation_filter_cutoff_hz = 8000.0
 attenuation_filter_db = -12.0
+
+[node name="MultiTool" type="Node3D" parent="Head"]
+script = ExtResource("3_tool")
+
+[node name="Viewmodel" type="Node3D" parent="Head/MultiTool"]
+transform = Transform3D(0.55, 0, 0, 0, 0.55, 0, 0, 0, 0.55, 0.26, -0.22, -0.5)
+
+[node name="Body" type="MeshInstance3D" parent="Head/MultiTool/Viewmodel"]
+cast_shadow = 0
+mesh = SubResource("BoxMesh_tool")
+
+[node name="Barrel" type="MeshInstance3D" parent="Head/MultiTool/Viewmodel"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.02, -0.33)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_barrel")
+
+[node name="Tip" type="MeshInstance3D" parent="Head/MultiTool/Viewmodel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -0.49)
+cast_shadow = 0
+mesh = SubResource("SphereMesh_tip")
+
+[node name="Muzzle" type="Marker3D" parent="Head/MultiTool/Viewmodel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -0.52)
+
+[node name="Beam" type="MeshInstance3D" parent="Head/MultiTool"]
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_beam")
+
+[node name="Tractor" type="MeshInstance3D" parent="Head/MultiTool"]
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_tractor")
+
+[node name="Hum" type="AudioStreamPlayer3D" parent="Head/MultiTool"]
+volume_db = -6.0
+unit_size = 6.0
 
 [node name="Avatar" type="Node3D" parent="."]
 
@@ -153,6 +242,10 @@ mesh = SubResource("SphereMesh_glove")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0.38)
 layers = 2
 mesh = SubResource("BoxMesh_pack")
+
+[node name="Jet" type="AudioStreamPlayer3D" parent="Avatar/Backpack"]
+volume_db = -8.0
+unit_size = 5.0
 
 [node name="Helmet" type="MeshInstance3D" parent="Avatar"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)

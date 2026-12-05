@@ -9,6 +9,7 @@ var _help: Label
 var _pause: PanelContainer
 var _invite_btn: Button
 var _message_time: float = 0.0
+static var menu_open: bool = false
 
 
 func _ready() -> void:
@@ -72,6 +73,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _set_paused_menu(open: bool) -> void:
 	_pause.visible = open
+	menu_open = open
 	_invite_btn.visible = Net.can_invite()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED

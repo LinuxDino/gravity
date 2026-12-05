@@ -20,7 +20,7 @@ enum Mode { NONE, SOLO, ENET_HOST, ENET_JOIN, STEAM_HOST, STEAM_JOIN }
 const STEAM_APP_ID := 480
 const ENET_PORT := 24680
 const MAX_PLAYERS := 4
-const WORLD_SCENE := "res://scenes/planet_test.tscn"
+const WORLD_SCENE := "res://scenes/world.tscn"
 const MENU_SCENE := "res://scenes/menu.tscn"
 # Steam constants (avoid hard dependency on the Steam class at parse time).
 const LOBBY_TYPE_FRIENDS_ONLY := 1

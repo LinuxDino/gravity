@@ -15,6 +15,8 @@ static func default_bindings() -> Dictionary:
 		"move_back": [_axis(JOY_AXIS_LEFT_Y, 1.0), _key(KEY_S)],
 		"jump": [_button(JOY_BUTTON_A), _key(KEY_SPACE)],
 		"sprint": [_button(JOY_BUTTON_LEFT_STICK), _key(KEY_SHIFT)],
+		"tool_primary": [_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0), _mouse(MOUSE_BUTTON_LEFT)],
+		"tool_secondary": [_axis(JOY_AXIS_TRIGGER_LEFT, 1.0), _mouse(MOUSE_BUTTON_RIGHT)],
 		"interact": [_button(JOY_BUTTON_Y), _key(KEY_E)],
 		"pause": [_button(JOY_BUTTON_START), _key(KEY_ESCAPE)],
 		"voice_mute": [_button(JOY_BUTTON_DPAD_DOWN), _key(KEY_V)],
@@ -52,6 +54,12 @@ static func _axis(axis: JoyAxis, value: float) -> InputEventJoypadMotion:
 
 static func _button(button: JoyButton) -> InputEventJoypadButton:
 	var ev := InputEventJoypadButton.new()
+	ev.button_index = button
+	return ev
+
+
+static func _mouse(button: MouseButton) -> InputEventMouseButton:
+	var ev := InputEventMouseButton.new()
 	ev.button_index = button
 	return ev
 

@@ -2,7 +2,7 @@ extends TestCase
 
 func test_solo_world_spawns_local_player_that_lands() -> void:
 	Net.prepare_solo()
-	var world := spawn("res://scenes/planet_test.tscn") as World
+	var world := spawn("res://scenes/world.tscn") as World
 	for i in 5:
 		await tree.process_frame
 	assert_eq(world.players.get_child_count(), 1, "one player")
@@ -20,11 +20,12 @@ func test_solo_world_spawns_local_player_that_lands() -> void:
 
 func test_horizon_respawns_player() -> void:
 	Net.prepare_solo()
-	var world := spawn("res://scenes/planet_test.tscn") as World
+	var world := spawn("res://scenes/world.tscn") as World
 	for i in 5:
 		await tree.process_frame
 	var p := world.players.get_child(0) as Player
-	var hole := world.get_node("TestBlackHole") as BlackHole
+	var hole := world.get_node("BlackHole") as BlackHole
+	hole.active = true
 	var got := [false]
 	p.spaghettified.connect(func(_x: Player) -> void: got[0] = true)
 	p.global_position = hole.global_position + Vector3(0.5, 0, 0)

@@ -1,23 +1,40 @@
 class_name World
 extends Node3D
-## M2 test world: a small planet, a test black hole, co-op players.
-## Host spawns players through the MultiplayerSpawner; clients receive them.
+## The planet site (Acts 0-1): destructible planet, compressor core, the
+## black hole it makes, and co-op players. Host-authoritative: clients send
+## requests (mine / grab / release / throw); the host simulates and replicates.
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
+const ROCK_SCENE: PackedScene = preload("res://scenes/rock.tscn")
 
 @onready var players: Node3D = $Players
+@onready var rocks: Node3D = $Rocks
 @onready var spawner: MultiplayerSpawner = $PlayerSpawner
+@onready var rock_spawner: MultiplayerSpawner = $RockSpawner
 @onready var planet: Planet = $Planet
+@onready var compressor: Compressor = $Compressor
+@onready var hole: BlackHole = $BlackHole
 @onready var hud: WorldHud = $HUD
+@onready var effects: Effects = $Effects
 
 var _slots: Dictionary = {} # peer id -> slot
+var _held: Dictionary = {}  # peer id -> Rock
+var _next_rock_id: int = 0
 var _smoke_seconds: float = -1.0
 var _smoke_tick: float = 1.0
 
 
 func _ready() -> void:
+	add_to_group("world")
 	spawner.spawn_function = _spawn_player
+	rock_spawner.spawn_function = _spawn_rock
 	Net.session_started.connect(_on_session_started)
+	planet.tile_broken.connect(_on_tile_broken)
+	compressor.collapse_started.connect(_on_collapse_started)
+	compressor.collapsed.connect(_on_collapsed)
+	hole.popped.connect(_on_hole_popped)
+	hole.active = false
+	hole.evaporates = true
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--smoke-seconds="):
 			_smoke_seconds = float(a.get_slice("=", 1))
@@ -25,13 +42,23 @@ func _ready() -> void:
 
 
 func _on_session_started() -> void:
-	hud.show_message("Connected: " + Net.describe(), 3.0)
+	hud.show_message("Welcome to Snack Corp Site #42.\nBuild us a black hole.", 5.0)
 	if multiplayer.is_server():
-		multiplayer.peer_connected.connect(add_player)
+		multiplayer.peer_connected.connect(_on_peer_connected)
 		multiplayer.peer_disconnected.connect(remove_player)
 		add_player(multiplayer.get_unique_id())
 		for id in multiplayer.get_peers():
-			add_player(id)
+			_on_peer_connected(id)
+		_update_target_mass()
+
+
+# --- Players ----------------------------------------------------------------
+
+func _on_peer_connected(id: int) -> void:
+	add_player(id)
+	var removed := planet.removed_tiles()
+	if not removed.is_empty():
+		planet.sync_removed.rpc_id(id, removed)
 
 
 func add_player(id: int) -> void:
@@ -42,13 +69,21 @@ func add_player(id: int) -> void:
 		slot += 1
 	_slots[id] = slot
 	spawner.spawn({"id": id, "slot": slot})
+	_update_target_mass()
 
 
 func remove_player(id: int) -> void:
+	_release(id)
 	_slots.erase(id)
 	var n := players.get_node_or_null(str(id))
 	if n:
 		n.queue_free()
+	_update_target_mass()
+
+
+func _update_target_mass() -> void:
+	if compressor.state == Compressor.State.CHARGING:
+		compressor.target_mass = Balance.collapse_mass(maxi(_slots.size(), 1))
 
 
 func _spawn_player(data: Variant) -> Node:
@@ -61,14 +96,232 @@ func _spawn_player(data: Variant) -> Node:
 	p.position = p.spawn_point
 	p.spaghettified.connect(func(pl: Player) -> void:
 		if pl.is_local():
-			hud.show_message("SPAGHETTIFIED!  (respawned)", 2.5))
+			hud.show_message("SPAGHETTIFIED!\n(Snack Corp has printed you a new body.)", 3.0))
 	return p
 
 
 func spawn_point(slot: int) -> Vector3:
-	var a := slot * TAU / 4.0 + 0.4
-	return planet.surface_point(Vector3(cos(a) * 0.08, 1.0, sin(a) * 0.08), 1.2)
+	var a := slot * TAU / 4.0 + 0.8
+	return planet.surface_point(Vector3(cos(a) * 0.2, 1.0, sin(a) * 0.2), 1.2)
 
+
+func player_by_peer(id: int) -> Player:
+	return players.get_node_or_null(str(id)) as Player
+
+
+# --- Requests from players (run on the host) -----------------------------------
+
+func _sender() -> int:
+	var s := multiplayer.get_remote_sender_id()
+	return s if s != 0 else multiplayer.get_unique_id()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_mine(tile_id: int, amount: float) -> void:
+	if not multiplayer.is_server():
+		return
+	var p := player_by_peer(_sender())
+	if p == null or not planet.is_alive(tile_id):
+		return
+	var top := planet.to_global(planet.tile_top(tile_id))
+	if p.global_position.distance_to(top) > Balance.MINE_RANGE + 8.0:
+		return
+	planet.damage_tile(tile_id, clampf(amount, 0.0, 1.0))
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_grab(rock_name: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var id := _sender()
+	var p := player_by_peer(id)
+	var r := rocks.get_node_or_null(rock_name) as Rock
+	if p == null or r == null or r.holder != 0 or _held.has(id):
+		return
+	if p.global_position.distance_to(r.global_position) > Balance.GRAB_RANGE + 3.0:
+		return
+	r.holder = id
+	r.collision_mask = 1 # don't bump into other rocks while carried
+	_held[id] = r
+	_set_holding.rpc(id, r.name)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_release() -> void:
+	if multiplayer.is_server():
+		_release(_sender())
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_throw() -> void:
+	if not multiplayer.is_server():
+		return
+	var id := _sender()
+	var r := _held.get(id) as Rock
+	var p := player_by_peer(id)
+	_release(id)
+	if r and p:
+		r.linear_velocity = p.aim_direction() * Balance.THROW_SPEED + p.velocity
+		effects.play_at.rpc("throw", r.global_position)
+
+
+func _release(id: int) -> void:
+	var r := _held.get(id) as Rock
+	_held.erase(id)
+	if r and is_instance_valid(r):
+		r.holder = 0
+		r.collision_mask = Rock.MASK_ROCK
+	if multiplayer.is_server() and player_by_peer(id):
+		_set_holding.rpc(id, "")
+
+
+## Tell everyone who holds what (for beams/UI).
+@rpc("authority", "call_local", "reliable")
+func _set_holding(peer: int, rock_name: String) -> void:
+	var p := player_by_peer(peer)
+	if p:
+		p.held_rock_name = rock_name
+
+
+# --- Rocks -------------------------------------------------------------------
+
+func _on_tile_broken(_tile_id: int, layer: int, center: Vector3, normal: Vector3) -> void:
+	effects.burst(center, normal, layer)
+	if not multiplayer.is_server():
+		return
+	var info: Dictionary = Balance.LAYERS[layer]
+	var count: int = info["rocks"]
+	var free_slots := Balance.MAX_ROCKS - rocks.get_child_count()
+	var spawn_n := clampi(count, 0, maxi(free_slots, 1))
+	var mass_each: float = float(info["rock_mass"]) * count / spawn_n
+	for i in spawn_n:
+		var jitter := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 1.5
+		var pos := center + normal * 1.6 + jitter
+		var vel := normal * randf_range(3.0, 7.0) + jitter * 1.5
+		_next_rock_id += 1
+		rock_spawner.spawn({
+			"id": _next_rock_id, "pos": pos, "vel": vel, "layer": layer,
+			"mass": mass_each, "size": clampf(0.55 + mass_each * 0.25, 0.55, 1.4),
+		})
+
+
+func _spawn_rock(data: Variant) -> Node:
+	var d: Dictionary = data
+	var r := ROCK_SCENE.instantiate() as Rock
+	r.name = "Rock%d" % int(d["id"])
+	r.layer = int(d["layer"])
+	r.rock_mass = float(d["mass"])
+	r.size = float(d["size"])
+	r.seed_value = float(int(d["id"]) % 97) * 0.31
+	r.position = d["pos"]
+	r.linear_velocity = d["vel"]
+	return r
+
+
+func _physics_process(delta: float) -> void:
+	if not multiplayer.is_server():
+		return
+	_update_held(delta)
+	_update_rock_sinks()
+
+
+func _update_held(_delta: float) -> void:
+	for id: int in _held.keys():
+		var r := _held[id] as Rock
+		var p := player_by_peer(id)
+		if r == null or not is_instance_valid(r) or p == null:
+			_held.erase(id)
+			continue
+		var target := p.head.global_position + p.aim_direction() * Balance.HOLD_DISTANCE
+		r.linear_velocity = (target - r.global_position) * 14.0
+		r.angular_velocity *= 0.9
+
+
+## Compressor intake and black hole pull/eat loose rocks.
+func _update_rock_sinks() -> void:
+	var intake := compressor.intake_point()
+	var charging := compressor.state == Compressor.State.CHARGING
+	for node in rocks.get_children():
+		var r := node as Rock
+		if r == null or r.is_queued_for_deletion():
+			continue
+		if hole.active:
+			var to_hole := hole.global_position - r.global_position
+			var dist := to_hole.length()
+			var reach := hole.influence_radius() * Balance.ROCK_PULL_RADIUS_FACTOR
+			if dist < reach and r.holder == 0:
+				r.apply_central_force(to_hole / dist * Balance.ROCK_PULL * r.mass * (1.0 - dist / reach + 0.2))
+			r.set_heat(1.0 - clampf(dist / (hole.horizon_radius * 8.0), 0.0, 1.0))
+			if dist < maxf(hole.horizon_radius * 1.5, 1.2):
+				_eat_rock(r)
+				continue
+		if charging and r.holder == 0:
+			var to_core := intake - r.global_position
+			var dc := to_core.length()
+			if dc < Balance.INTAKE_RADIUS * 2.0:
+				r.apply_central_force(to_core / dc * Balance.INTAKE_PULL * r.mass)
+			if dc < 1.6:
+				compressor.feed(r.rock_mass)
+				effects.play_at.rpc("crunch", r.global_position)
+				_free_rock(r)
+
+
+func _eat_rock(r: Rock) -> void:
+	hole.feed(r.rock_mass * Balance.FEED_EFFICIENCY)
+	effects.play_at.rpc("gulp", r.global_position)
+	_flash_hole.rpc(0.4)
+	_free_rock(r)
+
+
+func _free_rock(r: Rock) -> void:
+	for id: int in _held.keys():
+		if _held[id] == r:
+			_release(id)
+	r.queue_free()
+
+
+# --- Collapse and the hole ------------------------------------------------------
+
+func _on_collapse_started() -> void:
+	hud.show_message("CRITICAL DENSITY", 3.0)
+	effects.play_at("rumble", compressor.intake_point())
+
+
+func _on_collapsed() -> void:
+	# Host only (Compressor emits on the server).
+	_activate_hole.rpc(compressor.intake_point() + compressor.global_basis.y * Balance.HOLE_HOVER_HEIGHT,
+		Balance.HOLE_START_MASS)
+
+
+@rpc("authority", "call_local", "reliable")
+func _activate_hole(pos: Vector3, start_mass: float) -> void:
+	hole.global_position = pos
+	hole.mass = start_mass
+	hole.active = true
+	hole.flash(3.0)
+	effects.play_at("collapse", pos)
+	hud.show_message("YOU MADE A BLACK HOLE!\nIt's tiny and it's starving. Feed it!", 5.0)
+
+
+func _on_hole_popped() -> void:
+	# Host only (evaporation runs on the server).
+	compressor.reset_after_pop()
+	_hole_popped_fx.rpc(hole.global_position)
+
+
+@rpc("authority", "call_local", "reliable")
+func _hole_popped_fx(pos: Vector3) -> void:
+	hole.active = false
+	effects.play_at("pop", pos)
+	hud.show_message("POP! The black hole evaporated.\nSnack Corp is disappointed. Recharge the compressor.", 5.0)
+
+
+@rpc("authority", "call_local", "unreliable")
+func _flash_hole(amount: float) -> void:
+	hole.flash(amount)
+
+
+# --- Smoke test reporting -----------------------------------------------------
 
 func _process(delta: float) -> void:
 	if _smoke_seconds > 0.0:
@@ -82,7 +335,6 @@ func _process(delta: float) -> void:
 			get_tree().quit()
 
 
-## Machine-readable state for tools/net_smoke.sh.
 func _print_smoke_report() -> void:
 	var voice_frames := 0
 	var names: Array[String] = []
@@ -96,4 +348,7 @@ func _print_smoke_report() -> void:
 		"players": players.get_child_count(),
 		"names": names,
 		"voice_frames": voice_frames,
+		"tiles_alive": planet.alive_count(),
+		"rocks": rocks.get_child_count(),
+		"compressor_mass": compressor.mass_fed,
 	}))

@@ -19,6 +19,11 @@ const AVATAR_LAYER := 2
 @export var display_name: String = "Snacker"
 @export var talking: bool = false
 @export var look_pitch: float = 0.0
+@export var mining: bool = false
+@export var beam_end: Vector3 = Vector3.ZERO
+@export var jetting: bool = false
+## Name of the rock this player carries ("" = none). Set by the host.
+var held_rock_name: String = ""
 
 @export_group("Movement")
 @export var walk_speed: float = 6.0
@@ -49,6 +54,11 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	var jet_stream := preload("res://audio/sfx/kenney/thrusterFire_000.ogg") as AudioStreamOggVorbis
+	jet_stream.loop = true
+	($Avatar/Backpack/Jet as AudioStreamPlayer3D).stream = jet_stream
+	collision_layer = 2
+	collision_mask = 1
 	_apply_color()
 	if is_local():
 		add_to_group("local_player")
@@ -92,6 +102,11 @@ func _process(delta: float) -> void:
 		vmat.emission_energy_multiplier = lerpf(vmat.emission_energy_multiplier, 2.5 if talking else 0.4, 10.0 * delta)
 	avatar.get_node("Helmet").position.y = 1.65 + (sin(t * 22.0) * 0.03 if talking else 0.0)
 	head.rotation.x = look_pitch
+	var jet := $Avatar/Backpack/Jet as AudioStreamPlayer3D
+	if jetting and not jet.playing:
+		jet.play()
+	elif not jetting and jet.playing:
+		jet.stop()
 	avatar.get_node("Helmet").rotation.x = look_pitch * 0.5
 
 
@@ -103,6 +118,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_look(Vector2(mm.relative.x, mm.relative.y) * mouse_sensitivity)
 	elif event.is_action_pressed("voice_mute"):
 		voice.muted = not voice.muted
+
+
+func aim_direction() -> Vector3:
+	return -head.global_basis.z.normalized()
 
 
 func _look(delta_look: Vector2) -> void:
@@ -140,9 +159,11 @@ func _physics_process(delta: float) -> void:
 		jetpack_fuel = minf(jetpack_fuel + delta * 1.5, jetpack_fuel_max)
 		if Input.is_action_just_pressed("jump"):
 			v_up = up * jump_speed
-	elif Input.is_action_pressed("jump") and jetpack_fuel > 0.0:
+	jetting = false
+	if not is_on_floor() and Input.is_action_pressed("jump") and jetpack_fuel > 0.0:
 		v_up += up * jetpack_accel * delta
 		jetpack_fuel = maxf(jetpack_fuel - delta, 0.0)
+		jetting = true
 
 	velocity = v_tan + v_up
 	move_and_slide()
@@ -165,7 +186,7 @@ func _align_to_up(delta: float) -> void:
 
 func _check_horizon() -> void:
 	for src in get_tree().get_nodes_in_group(Gravity.GROUP):
-		if src is BlackHole and (src as BlackHole).distance_to_horizon(global_position) < 0.3:
+		if src is BlackHole and (src as BlackHole).active and (src as BlackHole).distance_to_horizon(global_position) < 0.3:
 			respawn()
 			spaghettified.emit(self)
 			return

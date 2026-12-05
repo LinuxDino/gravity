@@ -4,6 +4,16 @@ extends Node3D
 ## Size follows mass: horizon radius = RADIUS_PER_MASS * mass (rs = 2GM/c^2).
 
 signal fed(amount: float)
+signal popped
+
+## Inactive holes are invisible and have no gravity (e.g. before the collapse).
+@export var active: bool = true:
+	set(value):
+		active = value
+		if is_inside_tree():
+			visible = value
+## Lose mass over time (Hawking evaporation, see Balance). Host only.
+@export var evaporates: bool = false
 
 const RADIUS_PER_MASS := 2.0
 ## Gravity strength used by scripted orbits (GM in world units).
@@ -31,16 +41,30 @@ var _feed_glow: float = 0.0
 
 func _ready() -> void:
 	add_to_group(Gravity.GROUP)
+	visible = active
 	_apply_size()
 	_apply_quality(Settings.quality)
 	Settings.quality_changed.connect(_apply_quality)
 
 
 func _process(delta: float) -> void:
+	if active and evaporates and multiplayer.is_server():
+		mass += Balance.evaporation_rate(mass) * delta
+		if mass < Balance.POP_MASS:
+			active = false
+			popped.emit()
 	if _feed_glow > 0.0:
 		_feed_glow = move_toward(_feed_glow, 0.0, delta * 1.5)
 		_material().set_shader_parameter("feed_glow", _feed_glow)
 		_light.light_energy = _base_light_energy() * (1.0 + _feed_glow)
+
+
+## Seconds until it pops if nobody feeds it (rough, for the HUD).
+func seconds_left() -> float:
+	if not evaporates:
+		return INF
+	# Integrate dM/dt = -E/M^2 from M to POP_MASS: t = (M^3 - P^3) / (3E)
+	return (pow(mass, 3.0) - pow(Balance.POP_MASS, 3.0)) / (3.0 * Balance.EVAPORATION)
 
 
 ## Something fell in. Adds mass and flashes the disk.
@@ -55,12 +79,18 @@ func influence_radius() -> float:
 
 
 ## Distance from the event horizon (negative = inside).
+func flash(amount: float) -> void:
+	_feed_glow = minf(_feed_glow + amount, 4.0)
+
+
 func distance_to_horizon(world_pos: Vector3) -> float:
 	return world_pos.distance_to(global_position) - horizon_radius
 
 
 ## Paczynski-Wiita pseudo-Newtonian pull (ISCO at 3 rs, like the real thing).
 func gravity_at(world_pos: Vector3) -> Vector3:
+	if not active:
+		return Vector3.ZERO
 	var d := global_position - world_pos
 	var r := d.length()
 	if r < 0.001:
@@ -71,6 +101,8 @@ func gravity_at(world_pos: Vector3) -> Vector3:
 
 ## Static-observer time dilation sqrt(1 - rs/r): 1 far away, 0 at the horizon.
 func time_dilation(world_pos: Vector3) -> float:
+	if not active:
+		return 1.0
 	var r := world_pos.distance_to(global_position)
 	return sqrt(clampf(1.0 - horizon_radius / maxf(r, 0.0001), 0.0, 1.0))
 

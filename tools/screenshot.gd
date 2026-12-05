@@ -40,6 +40,18 @@ func _run() -> void:
 			var parts := spec.split(":", true, 1)
 			var kv := parts[1].split("=", true, 1)
 			scene.get_node(parts[0]).set(kv[0], str_to_var(kv[1]))
+	# --camera=x,y,z@tx,ty,tz : free camera looking at a target.
+	if args.has("camera"):
+		var parts := String(args["camera"]).split("@")
+		var p := parts[0].split_floats(",")
+		var t := parts[1].split_floats(",")
+		var cam := Camera3D.new()
+		cam.far = 4000.0
+		root.add_child(cam)
+		cam.global_position = Vector3(p[0], p[1], p[2])
+		cam.look_at(Vector3(t[0], t[1], t[2]), Vector3.UP if absf(Vector3(t[0], t[1], t[2]).direction_to(cam.global_position).y) < 0.99 else Vector3.FORWARD)
+		cam.make_current()
+		set_meta("free_cam", cam)
 	if args.has("no_glow"):
 		var we := scene.get_node_or_null("WorldEnvironment") as WorldEnvironment
 		if we:
@@ -57,6 +69,8 @@ func _run() -> void:
 			hud.visible = false
 	for i in frames:
 		await process_frame
+		if has_meta("free_cam"):
+			(get_meta("free_cam") as Camera3D).make_current()
 	await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()
 	img.save_png(out)
