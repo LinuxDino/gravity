@@ -90,6 +90,21 @@ func _ready() -> void:
 	if "--dev-customizer" in OS.get_cmdline_user_args():
 		open_custom.call_deferred()
 	_button(v, "Customize astronaut", open_custom)
+	var open_settings := func() -> void:
+		margin.visible = false
+		var sp := SettingsPanel.new()
+		add_child(sp)
+		sp.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+		sp.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		sp.grow_vertical = Control.GROW_DIRECTION_BOTH
+		sp.closed.connect(func() -> void:
+			sp.queue_free()
+			margin.visible = true
+			solo.grab_focus())
+		sp.focus_first.call_deferred()
+	if "--dev-settings" in OS.get_cmdline_user_args():
+		open_settings.call_deferred()
+	_button(v, "Settings", open_settings)
 	_button(v, "Quit", func() -> void: get_tree().quit())
 
 	_status = Label.new()

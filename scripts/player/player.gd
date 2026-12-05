@@ -128,7 +128,7 @@ func _process(delta: float) -> void:
 		_spaghetti_t = 0.0
 	avatar.scale = Vector3(1.0 / sqrt(stretch), stretch, 1.0 / sqrt(stretch))
 	if is_local():
-		camera.fov = 75.0 + (stretch - 1.0) * 18.0
+		camera.fov = Settings.fov + (stretch - 1.0) * 18.0
 		_shake = move_toward(_shake, 0.0, delta * 1.5)
 		var s := _shake * _shake * 0.6
 		camera.h_offset = randf_range(-s, s)
@@ -151,7 +151,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if vehicle:
 			look_pitch = clampf(look_pitch - mm.relative.y * mouse_sensitivity, -1.45, 1.45)
 			return
-		_look(Vector2(mm.relative.x, mm.relative.y) * mouse_sensitivity)
+		_look(Vector2(mm.relative.x, mm.relative.y * (-1.0 if Settings.invert_y else 1.0)) * mouse_sensitivity * Settings.mouse_sensitivity)
 	elif event.is_action_pressed("voice_mute"):
 		voice.muted = not voice.muted
 	elif event.is_action_pressed("emote_wave"):
@@ -277,8 +277,10 @@ func _physics_process(delta: float) -> void:
 	up_direction = up
 
 	var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	if Settings.invert_y:
+		stick.y = -stick.y
 	if stick != Vector2.ZERO:
-		_look(stick * stick_sensitivity * delta)
+		_look(stick * stick_sensitivity * Settings.stick_sensitivity * delta)
 
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if spaghetti:

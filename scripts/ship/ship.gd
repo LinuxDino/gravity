@@ -106,7 +106,9 @@ func _physics_process(delta: float) -> void:
 		# Hover assist: cancel gravity when nobody pushes up/down.
 		if absf(lift) < 0.1:
 			apply_central_force(-g * mass * 0.95)
-		var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+		var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down") * Settings.stick_sensitivity
+		if Settings.invert_y:
+			stick.y = -stick.y
 		_steer = _steer.lerp(stick + _mouse_steer(), clampf(delta * 10.0, 0.0, 1.0))
 		angular_velocity = angular_velocity.lerp(
 			b.y * -_steer.x * turn_speed + b.x * -_steer.y * turn_speed, clampf(delta * 6.0, 0.0, 1.0))
@@ -128,7 +130,10 @@ var _mouse_accum: Vector2 = Vector2.ZERO
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and pilot_id == multiplayer.get_unique_id() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_mouse_accum += (event as InputEventMouseMotion).relative * 0.02
+		var rel := (event as InputEventMouseMotion).relative * 0.02 * Settings.mouse_sensitivity
+		if Settings.invert_y:
+			rel.y = -rel.y
+		_mouse_accum += rel
 
 
 func _mouse_steer() -> Vector2:

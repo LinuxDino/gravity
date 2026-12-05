@@ -86,7 +86,19 @@ func _initialize() -> void:
 	# Sliders / checkboxes for the settings menu.
 	t.set_icon("grabber", "HSlider", load(K + "slide_hangle.png"))
 	t.set_icon("grabber_highlight", "HSlider", load(K + "slide_hangle.png"))
-	t.set_stylebox("slider", "HSlider", _tex("grey_slide_horizontal_grey.png", 8, 4, 8, 4, Vector4(0, 6, 0, 6)))
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0, 0, 0, 0.55)
+	track.set_corner_radius_all(6)
+	track.content_margin_top = 5
+	track.content_margin_bottom = 5
+	var track_fill := StyleBoxFlat.new()
+	track_fill.bg_color = Color(1.0, 0.78, 0.0)
+	track_fill.set_corner_radius_all(6)
+	track_fill.content_margin_top = 5
+	track_fill.content_margin_bottom = 5
+	t.set_stylebox("slider", "HSlider", track)
+	t.set_stylebox("grabber_area", "HSlider", track_fill)
+	t.set_stylebox("grabber_area_highlight", "HSlider", track_fill)
 	t.set_icon("checked", "CheckBox", load(K + "check_square_color_checkmark.png"))
 	t.set_icon("unchecked", "CheckBox", load(K + "check_square_grey.png"))
 

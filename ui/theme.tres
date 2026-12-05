@@ -8,18 +8,17 @@
 [ext_resource type="Texture2D" path="res://assets/ui/kenney/check_square_color_checkmark.png" id="6_0xrcv"]
 [ext_resource type="Texture2D" path="res://assets/ui/kenney/check_square_grey.png" id="7_o3grh"]
 [ext_resource type="Texture2D" path="res://assets/ui/kenney/slide_hangle.png" id="8_2d6lx"]
-[ext_resource type="Texture2D" path="res://assets/ui/kenney/grey_slide_horizontal_grey.png" id="9_6eqeh"]
 [ext_resource type="FontFile" path="res://assets/fonts/LilitaOne-Regular.ttf" id="10_qx2h7"]
 [ext_resource type="Texture2D" path="res://assets/ui/kenney/extra_input_outline_rectangle.png" id="11_p22xw"]
 [ext_resource type="Texture2D" path="res://assets/ui/kenney/extra_input_rectangle.png" id="12_rkkq4"]
 
-[sub_resource type="FontVariation" id="FontVariation_qijjd"]
+[sub_resource type="FontVariation" id="FontVariation_mo6nk"]
 base_font = ExtResource("1_de4b7")
 variation_opentype = {
 2003265652: 850
 }
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_de4b7"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_qijjd"]
 content_margin_left = 18.0
 content_margin_top = 8.0
 content_margin_right = 18.0
@@ -30,7 +29,7 @@ texture_margin_top = 10.0
 texture_margin_right = 12.0
 texture_margin_bottom = 16.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_yipae"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_de4b7"]
 draw_center = false
 border_width_left = 3
 border_width_top = 3
@@ -46,7 +45,7 @@ expand_margin_top = 4.0
 expand_margin_right = 4.0
 expand_margin_bottom = 4.0
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_qxik8"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_yipae"]
 content_margin_left = 18.0
 content_margin_top = 8.0
 content_margin_right = 18.0
@@ -57,7 +56,7 @@ texture_margin_top = 10.0
 texture_margin_right = 12.0
 texture_margin_bottom = 16.0
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_iag4h"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_qxik8"]
 content_margin_left = 18.0
 content_margin_top = 8.0
 content_margin_right = 18.0
@@ -68,7 +67,7 @@ texture_margin_top = 10.0
 texture_margin_right = 12.0
 texture_margin_bottom = 16.0
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_8v3t1"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_iag4h"]
 content_margin_left = 18.0
 content_margin_top = 12.0
 content_margin_right = 18.0
@@ -79,16 +78,23 @@ texture_margin_top = 10.0
 texture_margin_right = 12.0
 texture_margin_bottom = 10.0
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_0xrcv"]
-content_margin_left = 0.0
-content_margin_top = 6.0
-content_margin_right = 0.0
-content_margin_bottom = 6.0
-texture = ExtResource("9_6eqeh")
-texture_margin_left = 8.0
-texture_margin_top = 4.0
-texture_margin_right = 8.0
-texture_margin_bottom = 4.0
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_8v3t1"]
+content_margin_top = 5.0
+content_margin_bottom = 5.0
+bg_color = Color(1, 0.78, 0, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0xrcv"]
+content_margin_top = 5.0
+content_margin_bottom = 5.0
+bg_color = Color(0, 0, 0, 0.55)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_o3grh"]
 content_margin_left = 14.0
@@ -167,23 +173,25 @@ Button/colors/font_hover_color = Color(0.23, 0.13, 0.06, 1)
 Button/colors/font_hover_pressed_color = Color(0.23, 0.13, 0.06, 1)
 Button/colors/font_pressed_color = Color(0.23, 0.13, 0.06, 1)
 Button/font_sizes/font_size = 22
-Button/fonts/font = SubResource("FontVariation_qijjd")
-Button/styles/disabled = SubResource("StyleBoxTexture_de4b7")
-Button/styles/focus = SubResource("StyleBoxFlat_yipae")
-Button/styles/hover = SubResource("StyleBoxTexture_qxik8")
-Button/styles/normal = SubResource("StyleBoxTexture_iag4h")
-Button/styles/pressed = SubResource("StyleBoxTexture_8v3t1")
+Button/fonts/font = SubResource("FontVariation_mo6nk")
+Button/styles/disabled = SubResource("StyleBoxTexture_qijjd")
+Button/styles/focus = SubResource("StyleBoxFlat_de4b7")
+Button/styles/hover = SubResource("StyleBoxTexture_yipae")
+Button/styles/normal = SubResource("StyleBoxTexture_qxik8")
+Button/styles/pressed = SubResource("StyleBoxTexture_iag4h")
 CheckBox/icons/checked = ExtResource("6_0xrcv")
 CheckBox/icons/unchecked = ExtResource("7_o3grh")
 HSlider/icons/grabber = ExtResource("8_2d6lx")
 HSlider/icons/grabber_highlight = ExtResource("8_2d6lx")
-HSlider/styles/slider = SubResource("StyleBoxTexture_0xrcv")
+HSlider/styles/grabber_area = SubResource("StyleBoxFlat_8v3t1")
+HSlider/styles/grabber_area_highlight = SubResource("StyleBoxFlat_8v3t1")
+HSlider/styles/slider = SubResource("StyleBoxFlat_0xrcv")
 HeaderLabel/base_type = &"Label"
 HeaderLabel/font_sizes/font_size = 30
 HeaderLabel/fonts/font = ExtResource("10_qx2h7")
 HudLabel/base_type = &"Label"
 HudLabel/font_sizes/font_size = 18
-HudLabel/fonts/font = SubResource("FontVariation_qijjd")
+HudLabel/fonts/font = SubResource("FontVariation_mo6nk")
 Label/colors/font_color = Color(1, 0.95, 0.86, 1)
 Label/colors/font_outline_color = Color(0, 0, 0, 0.85)
 Label/constants/outline_size = 6
@@ -194,7 +202,7 @@ LineEdit/styles/normal = SubResource("StyleBoxTexture_2d6lx")
 Panel/styles/panel = SubResource("StyleBoxFlat_6eqeh")
 PanelContainer/styles/panel = SubResource("StyleBoxFlat_6eqeh")
 ProgressBar/colors/font_color = Color(1, 0.95, 0.86, 1)
-ProgressBar/fonts/font = SubResource("FontVariation_qijjd")
+ProgressBar/fonts/font = SubResource("FontVariation_mo6nk")
 ProgressBar/styles/background = SubResource("StyleBoxFlat_qx2h7")
 ProgressBar/styles/fill = SubResource("StyleBoxFlat_p22xw")
 TitleLabel/base_type = &"Label"

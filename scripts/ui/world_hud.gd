@@ -457,6 +457,21 @@ func _build_pause_menu() -> void:
 		_upg_panel.visible = true
 		(_upg_rows[Upgrades.KEYS[0]]["button"] as Button).grab_focus())
 	v.add_child(upg)
+	var sett := Button.new()
+	sett.text = "Settings"
+	sett.custom_minimum_size = Vector2(0, 52)
+	sett.pressed.connect(func() -> void:
+		_pause.visible = false
+		var sp := SettingsPanel.new()
+		add_child(sp)
+		sp.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+		sp.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		sp.grow_vertical = Control.GROW_DIRECTION_BOTH
+		sp.closed.connect(func() -> void:
+			sp.queue_free()
+			_set_paused_menu(true))
+		sp.focus_first.call_deferred())
+	v.add_child(sett)
 	_invite_btn = Button.new()
 	_invite_btn.text = "Invite Steam friends"
 	_invite_btn.custom_minimum_size = Vector2(0, 52)
