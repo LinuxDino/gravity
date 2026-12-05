@@ -53,6 +53,10 @@ var _smoke_tick: float = 1.0
 func _ready() -> void:
 	add_to_group("world")
 	AudioDirector.play_music("planet")
+	var env := ($WorldEnvironment as WorldEnvironment).environment
+	var apply_quality := func(q: int) -> void: env.ssao_enabled = q >= Settings.Quality.MEDIUM
+	apply_quality.call(Settings.quality)
+	Settings.quality_changed.connect(apply_quality)
 	dyson.hole = $BlackHole
 	spawner.spawn_function = _spawn_player
 	rock_spawner.spawn_function = _spawn_rock

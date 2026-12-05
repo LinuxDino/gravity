@@ -45,9 +45,9 @@ void fragment() {
 	float rough = 0.92;
 	float metal = 0.0;
 	if (layer == 0) {
-		vec3 dust = vec3(0.52, 0.47, 0.52);
-		vec3 rock = vec3(0.34, 0.29, 0.36);
-		vec3 dark = vec3(0.17, 0.14, 0.21);
+		vec3 dust = vec3(0.44, 0.40, 0.45);
+		vec3 rock = vec3(0.30, 0.26, 0.33);
+		vec3 dark = vec3(0.15, 0.12, 0.19);
 		col = mix(rock, dark, smoothstep(0.35, 0.75, n1));
 		col = mix(col, col * 0.82, band * (1.0 - upness));
 		// Regolith dust settles on upward faces near the original surface.

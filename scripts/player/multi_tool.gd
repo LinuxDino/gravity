@@ -41,6 +41,7 @@ func _ready() -> void:
 	var bm := (beam.mesh.surface_get_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
 	bm.albedo_color = c.lightened(0.3)
 	beam.material_override = bm
+	_build_viewmodel()
 	_dust = _particles(28, 0.9, Color(0.75, 0.68, 0.72, 0.8), Color(0.5, 0.45, 0.5, 0.0), 1.2, 2.5, 4.0, 0.9)
 	_sparks = _particles(40, 0.45, Color(1.0, 0.85, 0.5, 1.0), Color(1.0, 0.35, 0.05, 0.0), 6.0, 12.0, 6.0, 0.18)
 	_glow = OmniLight3D.new()
@@ -207,6 +208,88 @@ func _rock_in_aim(hit: Dictionary, from: Vector3, dir: Vector3) -> Rock:
 	return best
 
 
+var _bit: Node3D
+var _heat_mat: StandardMaterial3D
+
+
+## The Snack-o-Matic: chunky toy drill (cream body, orange shroud, graphite
+## grip, cyan energy cell, glowing nozzle rings). Replaces the scene's blocks.
+func _build_viewmodel() -> void:
+	for c in viewmodel.get_children():
+		if c != muzzle:
+			c.queue_free()
+	var cream := _vm_mat(Color("#EDE6D6"), 0.05, 0.45)
+	var orange := _vm_mat(Color("#FF7A1A"), 0.05, 0.35)
+	var graphite := _vm_mat(Color("#2E2B38"), 0.6, 0.4)
+	var cyan := _vm_mat(Color("#4CD3FF"), 0.0, 0.2)
+	cyan.emission_enabled = true
+	cyan.emission = Color("#4CD3FF")
+	cyan.emission_energy_multiplier = 2.5
+	_heat_mat = _vm_mat(Color("#FF7A1A"), 0.0, 0.3)
+	_heat_mat.emission_enabled = true
+	_heat_mat.emission = Color("#FF8A2A")
+	_heat_mat.emission_energy_multiplier = 0.5
+	var body := CapsuleMesh.new()
+	body.radius = 0.11
+	body.height = 0.52
+	_vm(body, cream, Vector3(0, 0.0, 0.02), Vector3(PI / 2, 0, 0))
+	var shroud := CylinderMesh.new()
+	shroud.top_radius = 0.095
+	shroud.bottom_radius = 0.125
+	shroud.height = 0.2
+	_vm(shroud, orange, Vector3(0, 0.0, -0.22), Vector3(PI / 2, 0, 0))
+	var grip := CapsuleMesh.new()
+	grip.radius = 0.045
+	grip.height = 0.24
+	_vm(grip, graphite, Vector3(0, -0.14, 0.12), Vector3(-0.35, 0, 0))
+	var cell := CapsuleMesh.new()
+	cell.radius = 0.05
+	cell.height = 0.2
+	_vm(cell, cyan, Vector3(0, 0.12, 0.08), Vector3(PI / 2, 0, 0))
+	for i in 3:
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.06
+		ring.outer_radius = 0.085
+		_vm(ring, _heat_mat if i > 0 else graphite, Vector3(0, 0, -0.33 - i * 0.045), Vector3(PI / 2, 0, 0))
+	_bit = Node3D.new()
+	_bit.position = Vector3(0, 0, -0.44)
+	viewmodel.add_child(_bit)
+	var bit := CylinderMesh.new()
+	bit.top_radius = 0.0
+	bit.bottom_radius = 0.05
+	bit.height = 0.14
+	var bm := MeshInstance3D.new()
+	bm.mesh = bit
+	bm.material_override = graphite
+	bm.rotation = Vector3(-PI / 2, 0, 0)
+	bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_bit.add_child(bm)
+	muzzle.position = Vector3(0, 0, -0.52)
+	viewmodel.scale = Vector3.ONE * 0.62
+	viewmodel.position = Vector3(0.27, -0.24, -0.5)
+	viewmodel.rotation = Vector3(0.05, 0.1, 0)
+
+
+func _vm_mat(c: Color, metal: float, rough: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.metallic = metal
+	m.roughness = rough
+	m.rim_enabled = true
+	m.rim = 0.3
+	return m
+
+
+func _vm(mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	viewmodel.add_child(mi)
+
+
 func _particles(amount: int, life: float, c0: Color, c1: Color, vmin: float, vmax: float, energy: float, size: float) -> GPUParticles3D:
 	var gp := GPUParticles3D.new()
 	gp.amount = amount
@@ -244,6 +327,11 @@ func _particles(amount: int, life: float, c0: Color, c1: Color, vmin: float, vma
 
 
 func _update_visuals() -> void:
+	if _bit and player.is_local():
+		_bit.rotate_object_local(Vector3.FORWARD, get_process_delta_time() * (30.0 if player.mining else 0.0))
+		_heat_mat.emission_energy_multiplier = lerpf(_heat_mat.emission_energy_multiplier, 4.0 if player.mining else 0.4, 0.15)
+		# Little kick while drilling.
+		viewmodel.position.z = -0.5 + (sin(Time.get_ticks_msec() * 0.07) * 0.006 if player.mining else 0.0)
 	# Drill contact: dust + sparks + a hot glow where the beam meets the ground.
 	var drilling := player.mining and muzzle_position().distance_to(player.beam_end) < Balance.MINE_RANGE + 1.0 and _hits_ground()
 	if _dust:
