@@ -70,3 +70,10 @@ To decide in M3 (prototype both if needed):
   - B) Layered shell of pre-cut chunks (crust/mantle/core pieces that break off as rigid bodies; cheaper, very "throwable", less free-form digging).
   - Leaning B for M3 (fits the "throw it into the hole" loop and is easy to sync), A only if digging feels too limited.
 - **Large scale:** floating-origin or per-system scenes once we leave the planet (M5).
+
+## M2 implementation notes (2026-12-05)
+- **GodotSteam:** the GDExtension plugin (v4.24-gde, `addons/godotsteam/`) instead of the custom editor build. Works with stock Godot 4.7 and stock export templates. Moved to Codeberg (codeberg.org/godotsteam).
+- **Transports:** `Net` autoload: Steam (lobby + `SteamMultiplayerPeer`), ENet (LAN/localhost, also used for automated two-instance tests: `tools/net_smoke.sh`), or offline (solo).
+- **Replication:** `MultiplayerSpawner` with a custom spawn function on the host; each player owns its body (`MultiplayerSynchronizer`, 30 Hz). Clients load the world before connecting.
+- **Voice:** Steam path sends Steam's Opus packets over our RPCs (unreliable ordered, channel 2). LAN path sends 16 kHz PCM. Playback is an `AudioStreamGenerator` on an `AudioStreamPlayer3D` on the avatar's head.
+- **Time dilation:** changed from `AudioEffectPitchShift` to the player's `pitch_scale` (slows speed AND pitch together, like real time dilation). Audio that arrives faster than it plays is dropped so latency can't build up. No per-player bus needed.

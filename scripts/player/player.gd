@@ -1,0 +1,177 @@
+class_name Player
+extends CharacterBody3D
+## First-person astronaut. Walks on round planets (gravity from Gravity.at),
+## jumps, and has a small jetpack. Each player owns its own body (client-side
+## movement, synced to others by the MultiplayerSynchronizer).
+
+signal spaghettified(player: Player)
+
+const COLORS: Array[Color] = [
+	Color(1.0, 0.55, 0.15),  # orange
+	Color(0.25, 0.75, 1.0),  # sky blue
+	Color(0.55, 1.0, 0.35),  # lime
+	Color(1.0, 0.35, 0.75),  # pink
+]
+const AVATAR_LAYER := 2
+
+@export var peer_id: int = 1
+@export var slot: int = 0
+@export var display_name: String = "Snacker"
+@export var talking: bool = false
+@export var look_pitch: float = 0.0
+
+@export_group("Movement")
+@export var walk_speed: float = 6.0
+@export var sprint_speed: float = 10.0
+@export var ground_accel: float = 50.0
+@export var air_accel: float = 8.0
+@export var jump_speed: float = 7.0
+@export var jetpack_accel: float = 22.0
+@export var jetpack_fuel_max: float = 3.0
+@export var mouse_sensitivity: float = 0.0025
+@export var stick_sensitivity: float = 3.0
+
+var jetpack_fuel: float = 3.0
+var spawn_point: Vector3 = Vector3.ZERO
+var up: Vector3 = Vector3.UP
+var time_dilation: float = 1.0
+
+@onready var head: Node3D = $Head
+@onready var camera: Camera3D = $Head/Camera3D
+@onready var avatar: Node3D = $Avatar
+@onready var voice: VoiceChat = $Voice
+@onready var name_label: Label3D = $Avatar/NameLabel
+@onready var visor: MeshInstance3D = $Avatar/Helmet/Visor
+
+
+func _enter_tree() -> void:
+	set_multiplayer_authority(peer_id)
+
+
+func _ready() -> void:
+	_apply_color()
+	if is_local():
+		add_to_group("local_player")
+		display_name = Net.local_name()
+		camera.current = true
+		camera.cull_mask &= ~(1 << (AVATAR_LAYER - 1)) # don't see your own avatar
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		camera.current = false
+
+
+func is_local() -> bool:
+	return multiplayer.multiplayer_peer != null and is_multiplayer_authority()
+
+
+func _apply_color() -> void:
+	var c := COLORS[slot % COLORS.size()]
+	for path in ["Body", "ArmL", "ArmR", "Helmet/Antenna/Ball", "Backpack"]:
+		var mi := avatar.get_node(path) as MeshInstance3D
+		var mat := (mi.get_active_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
+		mat.albedo_color = c if path != "Backpack" else c.darkened(0.35)
+		if path == "Helmet/Antenna/Ball":
+			mat.emission_enabled = true
+			mat.emission = c
+			mat.emission_energy_multiplier = 2.0
+		mi.material_override = mat
+	name_label.modulate = c.lightened(0.3)
+	# Own visor material, so talking only lights up this player's visor.
+	visor.material_override = (visor.get_active_material(0) as StandardMaterial3D).duplicate()
+
+
+func _process(delta: float) -> void:
+	name_label.text = display_name
+	if is_local():
+		talking = voice.is_talking()
+	# Silly talking bob + visor glow, visible to everyone else.
+	var t := Time.get_ticks_msec() / 1000.0
+	var vmat := visor.get_active_material(0) as StandardMaterial3D
+	if vmat:
+		vmat.emission_energy_multiplier = lerpf(vmat.emission_energy_multiplier, 2.5 if talking else 0.4, 10.0 * delta)
+	avatar.get_node("Helmet").position.y = 1.65 + (sin(t * 22.0) * 0.03 if talking else 0.0)
+	head.rotation.x = look_pitch
+	avatar.get_node("Helmet").rotation.x = look_pitch * 0.5
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_local() or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	if event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		_look(Vector2(mm.relative.x, mm.relative.y) * mouse_sensitivity)
+	elif event.is_action_pressed("voice_mute"):
+		voice.muted = not voice.muted
+
+
+func _look(delta_look: Vector2) -> void:
+	rotate_object_local(Vector3.UP, -delta_look.x)
+	look_pitch = clampf(look_pitch - delta_look.y, -1.45, 1.45)
+
+
+func _physics_process(delta: float) -> void:
+	if not is_local():
+		return
+	var g := Gravity.at(get_tree(), global_position)
+	time_dilation = Gravity.time_dilation(get_tree(), global_position)
+	if g.length() > 0.01:
+		up = -g.normalized()
+	_align_to_up(delta)
+	up_direction = up
+
+	var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	if stick != Vector2.ZERO:
+		_look(stick * stick_sensitivity * delta)
+
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var basis_now := global_transform.basis
+	var wish := (basis_now.x * input.x + basis_now.z * input.y)
+	wish = (wish - up * wish.dot(up)).normalized() * input.length()
+	var speed := sprint_speed if Input.is_action_pressed("sprint") else walk_speed
+
+	var v_up := up * velocity.dot(up)
+	var v_tan := velocity - v_up
+	var accel := ground_accel if is_on_floor() else air_accel
+	v_tan = v_tan.move_toward(wish * speed, accel * delta)
+	v_up += g * delta
+
+	if is_on_floor():
+		jetpack_fuel = minf(jetpack_fuel + delta * 1.5, jetpack_fuel_max)
+		if Input.is_action_just_pressed("jump"):
+			v_up = up * jump_speed
+	elif Input.is_action_pressed("jump") and jetpack_fuel > 0.0:
+		v_up += up * jetpack_accel * delta
+		jetpack_fuel = maxf(jetpack_fuel - delta, 0.0)
+
+	velocity = v_tan + v_up
+	move_and_slide()
+	_check_horizon()
+
+
+## Keep the body upright relative to local gravity, preserving facing.
+func _align_to_up(delta: float) -> void:
+	var b := global_transform.basis
+	var cur_up := b.y.normalized()
+	var target := cur_up.slerp(up, clampf(delta * 10.0, 0.0, 1.0)).normalized()
+	var fwd := -b.z
+	fwd = (fwd - target * fwd.dot(target))
+	if fwd.length() < 0.01:
+		fwd = target.cross(b.x)
+	fwd = fwd.normalized()
+	var x := fwd.cross(target).normalized()
+	global_transform.basis = Basis(x, target, -fwd)
+
+
+func _check_horizon() -> void:
+	for src in get_tree().get_nodes_in_group(Gravity.GROUP):
+		if src is BlackHole and (src as BlackHole).distance_to_horizon(global_position) < 0.3:
+			respawn()
+			spaghettified.emit(self)
+			return
+
+
+func respawn() -> void:
+	velocity = Vector3.ZERO
+	global_position = spawn_point
+	jetpack_fuel = jetpack_fuel_max

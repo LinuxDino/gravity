@@ -1,7 +1,7 @@
 extends TestCase
 
 func test_set_view_positions_camera() -> void:
-	var main := spawn("res://scenes/main.tscn")
+	var main := spawn("res://scenes/black_hole_showcase.tscn")
 	var rig := main.get_node("CameraRig") as OrbitCamera
 	rig.set_view(0.0, 0.0, 50.0)
 	var cam := rig.get_node("Camera3D") as Camera3D
@@ -9,7 +9,7 @@ func test_set_view_positions_camera() -> void:
 
 
 func test_distance_is_clamped() -> void:
-	var main := spawn("res://scenes/main.tscn")
+	var main := spawn("res://scenes/black_hole_showcase.tscn")
 	var rig := main.get_node("CameraRig") as OrbitCamera
 	rig.set_view(0.0, 0.0, 99999.0)
 	assert_near(rig.distance, rig.max_distance)

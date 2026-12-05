@@ -13,7 +13,7 @@ func _run() -> void:
 			var kv := a.substr(2).split("=", true, 1)
 			args[kv[0]] = kv[1]
 	var out: String = args.get("out", "screenshot.png")
-	var scene_path: String = args.get("scene", "res://scenes/main.tscn")
+	var scene_path: String = args.get("scene", "res://scenes/black_hole_showcase.tscn")
 	var frames := int(args.get("frames", "60"))
 	var settings := root.get_node_or_null("Settings")
 	if settings and args.has("quality"):
@@ -32,6 +32,14 @@ func _run() -> void:
 			var kv := parts[1].split("=", true, 1)
 			var gi := scene.get_node(parts[0]) as GeometryInstance3D
 			(gi.material_override as ShaderMaterial).set_shader_parameter(kv[0], str_to_var(kv[1]))
+	# --set=NodePath:prop=value[;...] sets properties after a few frames.
+	if args.has("set"):
+		for i in 5:
+			await process_frame
+		for spec in String(args["set"]).split(";"):
+			var parts := spec.split(":", true, 1)
+			var kv := parts[1].split("=", true, 1)
+			scene.get_node(parts[0]).set(kv[0], str_to_var(kv[1]))
 	if args.has("no_glow"):
 		var we := scene.get_node_or_null("WorldEnvironment") as WorldEnvironment
 		if we:

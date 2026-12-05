@@ -111,8 +111,10 @@ Each step changes the hole's size, disk brightness, lensing strength and the mus
 ## Ending
 The hole eats the galaxy and becomes unstable. Real big black holes don't explode, so this is the sci-fi part: an overload triggers a **Big Bang**. Credits roll over the new universe. Then **New Universe+**: start a new run with permanent bonuses (endless mode).
 
+## Decided (2026-12-05)
+- **Ship:** starts as a goofy junk-heap ship, gets sleeker as you upgrade it.
+- **Story:** Snack Corp, a silly mega-corp, drops you as cheap contractors: "Build us a black hole." They want the energy.
+- **Starving:** a setback, never game over. The hole pops; rebuild the core.
+
 ## Open questions (Dino decides)
-- Ship look: goofy like the avatars, or a bit sleeker?
-- Who dropped you on the planet, and why? (story framing for the energy goal)
-- How harsh is starving: setback only, or can a run be lost?
 - Does each player have their own role, or is everyone equal?

@@ -2,7 +2,7 @@ extends TestCase
 ## Project-level smoke tests.
 
 func test_main_scene_loads() -> void:
-	var main := spawn("res://scenes/main.tscn")
+	var main := spawn("res://scenes/black_hole_showcase.tscn")
 	assert_true(main.get_node_or_null("BlackHole") is BlackHole, "BlackHole node")
 	assert_true(main.get_node_or_null("CameraRig/Camera3D") is Camera3D, "camera")
 	var field := main.get_node("AsteroidField") as AsteroidField
@@ -45,3 +45,21 @@ func test_quality_presets() -> void:
 	Settings.quality = 99
 	assert_eq(Settings.quality, Settings.Quality.HIGH, "clamped")
 	Settings.quality = old
+
+
+## Every script must parse (an autoload with a parse error fails silently otherwise).
+func test_all_scripts_parse() -> void:
+	var dirs: Array[String] = ["res://scripts", "res://tools", "res://tests"]
+	while not dirs.is_empty():
+		var dir: String = dirs.pop_back()
+		for sub in DirAccess.get_directories_at(dir):
+			dirs.append(dir.path_join(sub))
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".gd"):
+				var script := load(dir.path_join(f)) as GDScript
+				assert_true(script != null and script.can_instantiate(), dir.path_join(f))
+
+
+func test_autoloads_present() -> void:
+	for n in ["Settings", "InputSetup", "Net"]:
+		assert_true(tree.root.has_node(n), n)

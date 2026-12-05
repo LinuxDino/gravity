@@ -10,7 +10,9 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("cycle_quality"):
+	if event.is_action_pressed("pause"):
+		get_tree().change_scene_to_file("res://scenes/menu.tscn")
+	elif event.is_action_pressed("cycle_quality"):
 		Settings.cycle_quality()
 	elif event.is_action_pressed("take_screenshot"):
 		var path := "user://screenshot_%d.png" % Time.get_unix_time_from_system()
@@ -19,5 +21,5 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _update_hud() -> void:
-	_hud.text = "Right stick / drag: orbit   Triggers / wheel: zoom   Y / Space: auto-orbit   Back / F1: quality (%s)   F12: screenshot" \
+	_hud.text = "Right stick / drag: orbit   Triggers / wheel: zoom   X / O: auto-orbit   Back / F1: quality (%s)   Start / Esc: menu" \
 		% Settings.QUALITY_NAMES[Settings.quality]

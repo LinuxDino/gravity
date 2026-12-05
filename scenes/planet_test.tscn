@@ -1,0 +1,115 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/world.gd" id="1_world"]
+[ext_resource type="Environment" path="res://scenes/space_environment.tres" id="2_env"]
+[ext_resource type="Script" path="res://scripts/world/planet.gd" id="3_planet"]
+[ext_resource type="Shader" path="res://shaders/planet.gdshader" id="4_planet_shader"]
+[ext_resource type="PackedScene" path="res://scenes/black_hole.tscn" id="5_hole"]
+[ext_resource type="Script" path="res://scripts/ui/world_hud.gd" id="6_hud"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_planet"]
+radius = 60.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_planet"]
+shader = ExtResource("4_planet_shader")
+
+[sub_resource type="SphereMesh" id="SphereMesh_planet"]
+material = SubResource("ShaderMaterial_planet")
+radius = 60.0
+height = 120.0
+radial_segments = 160
+rings = 80
+
+[sub_resource type="StandardMaterial3D" id="Mat_pod"]
+albedo_color = Color(0.92, 0.9, 0.85, 1)
+metallic = 0.3
+roughness = 0.4
+
+[sub_resource type="StandardMaterial3D" id="Mat_pod_stripe"]
+albedo_color = Color(1, 0.4, 0.2, 1)
+emission_enabled = true
+emission = Color(1, 0.4, 0.2, 1)
+emission_energy_multiplier = 1.5
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pod"]
+material = SubResource("Mat_pod")
+top_radius = 0.9
+bottom_radius = 1.4
+height = 2.6
+
+[sub_resource type="SphereMesh" id="SphereMesh_podtop"]
+material = SubResource("Mat_pod")
+radius = 0.9
+height = 1.2
+
+[sub_resource type="TorusMesh" id="TorusMesh_stripe"]
+material = SubResource("Mat_pod_stripe")
+inner_radius = 1.15
+outer_radius = 1.32
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_pod"]
+height = 3.2
+radius = 1.3
+
+[node name="World" type="Node3D"]
+script = ExtResource("1_world")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("2_env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.766, -0.413, 0.492, 0, 0.766, 0.643, -0.643, -0.492, 0.587, 0, 0, 0)
+light_color = Color(1, 0.95, 0.88, 1)
+light_energy = 1.3
+shadow_enabled = true
+directional_shadow_max_distance = 150.0
+
+[node name="Planet" type="StaticBody3D" parent="."]
+script = ExtResource("3_planet")
+
+[node name="Collision" type="CollisionShape3D" parent="Planet"]
+shape = SubResource("SphereShape3D_planet")
+
+[node name="Mesh" type="MeshInstance3D" parent="Planet"]
+mesh = SubResource("SphereMesh_planet")
+
+[node name="DropPod" type="StaticBody3D" parent="."]
+transform = Transform3D(0.97, 0.1, 0, -0.1, 0.97, 0, 0, 0, 1, 0, 60.9, -3)
+
+[node name="Body" type="MeshInstance3D" parent="DropPod"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+mesh = SubResource("CylinderMesh_pod")
+
+[node name="Top" type="MeshInstance3D" parent="DropPod"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9, 0)
+mesh = SubResource("SphereMesh_podtop")
+
+[node name="Stripe" type="MeshInstance3D" parent="DropPod"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+mesh = SubResource("TorusMesh_stripe")
+
+[node name="Sign" type="Label3D" parent="DropPod"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 1.3)
+pixel_size = 0.004
+text = "SNACK CORP
+Contractor Pod #42
+\"Build us a black hole.\""
+font_size = 48
+outline_size = 10
+modulate = Color(1, 0.6, 0.35, 1)
+
+[node name="Collision" type="CollisionShape3D" parent="DropPod"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+shape = SubResource("CylinderShape3D_pod")
+
+[node name="TestBlackHole" parent="." instance=ExtResource("5_hole")]
+transform = Transform3D(1, 0, 0, 0, 0.906, -0.423, 0, 0.423, 0.906, 0, 100, 0)
+
+[node name="Players" type="Node3D" parent="."]
+
+[node name="PlayerSpawner" type="MultiplayerSpawner" parent="."]
+_spawnable_scenes = PackedStringArray("res://scenes/player.tscn")
+spawn_path = NodePath("../Players")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("6_hud")

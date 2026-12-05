@@ -1,0 +1,191 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
+[ext_resource type="Script" path="res://scripts/voice/voice_chat.gd" id="2_voice"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.45
+height = 1.8
+
+[sub_resource type="StandardMaterial3D" id="Mat_suit"]
+albedo_color = Color(1, 0.55, 0.15, 1)
+roughness = 0.6
+
+[sub_resource type="StandardMaterial3D" id="Mat_white"]
+albedo_color = Color(0.93, 0.93, 0.96, 1)
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="Mat_visor"]
+albedo_color = Color(0.05, 0.07, 0.12, 1)
+metallic = 0.6
+roughness = 0.08
+emission_enabled = true
+emission = Color(0.3, 0.9, 1, 1)
+emission_energy_multiplier = 0.4
+
+[sub_resource type="StandardMaterial3D" id="Mat_grey"]
+albedo_color = Color(0.45, 0.45, 0.5, 1)
+roughness = 0.5
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
+material = SubResource("Mat_suit")
+radius = 0.4
+height = 1.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_helmet"]
+material = SubResource("Mat_white")
+radius = 0.6
+height = 1.1
+
+[sub_resource type="SphereMesh" id="SphereMesh_visor"]
+material = SubResource("Mat_visor")
+radius = 0.5
+height = 1.0
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_arm"]
+material = SubResource("Mat_suit")
+radius = 0.13
+height = 0.6
+
+[sub_resource type="SphereMesh" id="SphereMesh_glove"]
+material = SubResource("Mat_white")
+radius = 0.14
+height = 0.28
+
+[sub_resource type="BoxMesh" id="BoxMesh_pack"]
+material = SubResource("Mat_suit")
+size = Vector3(0.6, 0.7, 0.3)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_antenna"]
+material = SubResource("Mat_grey")
+top_radius = 0.02
+bottom_radius = 0.02
+height = 0.45
+
+[sub_resource type="SphereMesh" id="SphereMesh_ball"]
+material = SubResource("Mat_suit")
+radius = 0.08
+height = 0.16
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_leg"]
+material = SubResource("Mat_white")
+top_radius = 0.17
+bottom_radius = 0.2
+height = 0.4
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_player"]
+properties/0/path = NodePath(".:position")
+properties/0/spawn = true
+properties/0/replication_mode = 1
+properties/1/path = NodePath(".:quaternion")
+properties/1/spawn = true
+properties/1/replication_mode = 1
+properties/2/path = NodePath(".:look_pitch")
+properties/2/spawn = true
+properties/2/replication_mode = 1
+properties/3/path = NodePath(".:talking")
+properties/3/spawn = true
+properties/3/replication_mode = 2
+properties/4/path = NodePath(".:display_name")
+properties/4/spawn = true
+properties/4/replication_mode = 2
+
+[node name="Player" type="CharacterBody3D"]
+floor_max_angle = 0.9
+script = ExtResource("1_player")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="Head" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Head"]
+fov = 75.0
+near = 0.05
+far = 4000.0
+
+[node name="VoicePlayer" type="AudioStreamPlayer3D" parent="Head"]
+unit_size = 6.0
+max_distance = 90.0
+attenuation_filter_cutoff_hz = 8000.0
+attenuation_filter_db = -12.0
+
+[node name="Avatar" type="Node3D" parent="."]
+
+[node name="Body" type="MeshInstance3D" parent="Avatar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0)
+layers = 2
+mesh = SubResource("CapsuleMesh_body")
+
+[node name="LegL" type="MeshInstance3D" parent="Avatar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0.2, 0)
+layers = 2
+mesh = SubResource("CylinderMesh_leg")
+
+[node name="LegR" type="MeshInstance3D" parent="Avatar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.2, 0)
+layers = 2
+mesh = SubResource("CylinderMesh_leg")
+
+[node name="ArmL" type="MeshInstance3D" parent="Avatar"]
+transform = Transform3D(0.94, 0.34, 0, -0.34, 0.94, 0, 0, 0, 1, -0.5, 0.85, 0)
+layers = 2
+mesh = SubResource("CapsuleMesh_arm")
+
+[node name="GloveL" type="MeshInstance3D" parent="Avatar/ArmL"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.32, 0)
+layers = 2
+mesh = SubResource("SphereMesh_glove")
+
+[node name="ArmR" type="MeshInstance3D" parent="Avatar"]
+transform = Transform3D(0.94, -0.34, 0, 0.34, 0.94, 0, 0, 0, 1, 0.5, 0.85, 0)
+layers = 2
+mesh = SubResource("CapsuleMesh_arm")
+
+[node name="GloveR" type="MeshInstance3D" parent="Avatar/ArmR"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.32, 0)
+layers = 2
+mesh = SubResource("SphereMesh_glove")
+
+[node name="Backpack" type="MeshInstance3D" parent="Avatar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0.38)
+layers = 2
+mesh = SubResource("BoxMesh_pack")
+
+[node name="Helmet" type="MeshInstance3D" parent="Avatar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
+layers = 2
+mesh = SubResource("SphereMesh_helmet")
+
+[node name="Visor" type="MeshInstance3D" parent="Avatar/Helmet"]
+transform = Transform3D(0.92, 0, 0, 0, 0.62, 0, 0, 0, 0.6, 0, 0.0, -0.32)
+layers = 2
+mesh = SubResource("SphereMesh_visor")
+
+[node name="Antenna" type="MeshInstance3D" parent="Avatar/Helmet"]
+transform = Transform3D(0.97, -0.26, 0, 0.26, 0.97, 0, 0, 0, 1, 0.15, 0.7, 0)
+layers = 2
+mesh = SubResource("CylinderMesh_antenna")
+
+[node name="Ball" type="MeshInstance3D" parent="Avatar/Helmet/Antenna"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+layers = 2
+mesh = SubResource("SphereMesh_ball")
+
+[node name="NameLabel" type="Label3D" parent="Avatar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, 0)
+layers = 2
+billboard = 1
+no_depth_test = true
+pixel_size = 0.006
+text = "Snacker"
+outline_size = 8
+
+[node name="Voice" type="Node" parent="."]
+script = ExtResource("2_voice")
+
+[node name="Sync" type="MultiplayerSynchronizer" parent="."]
+replication_interval = 0.033
+replication_config = SubResource("SceneReplicationConfig_player")

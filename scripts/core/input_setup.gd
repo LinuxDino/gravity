@@ -8,15 +8,28 @@ const DEADZONE := 0.2
 ## action -> list of events
 static func default_bindings() -> Dictionary:
 	return {
-		"look_left": [_axis(JOY_AXIS_RIGHT_X, -1.0), _key(KEY_LEFT), _key(KEY_A)],
-		"look_right": [_axis(JOY_AXIS_RIGHT_X, 1.0), _key(KEY_RIGHT), _key(KEY_D)],
-		"look_up": [_axis(JOY_AXIS_RIGHT_Y, -1.0), _key(KEY_UP), _key(KEY_W)],
-		"look_down": [_axis(JOY_AXIS_RIGHT_Y, 1.0), _key(KEY_DOWN), _key(KEY_S)],
-		"zoom_in": [_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0), _key(KEY_E)],
-		"zoom_out": [_axis(JOY_AXIS_TRIGGER_LEFT, 1.0), _key(KEY_Q)],
+		# Movement (first person)
+		"move_left": [_axis(JOY_AXIS_LEFT_X, -1.0), _key(KEY_A)],
+		"move_right": [_axis(JOY_AXIS_LEFT_X, 1.0), _key(KEY_D)],
+		"move_forward": [_axis(JOY_AXIS_LEFT_Y, -1.0), _key(KEY_W)],
+		"move_back": [_axis(JOY_AXIS_LEFT_Y, 1.0), _key(KEY_S)],
+		"jump": [_button(JOY_BUTTON_A), _key(KEY_SPACE)],
+		"sprint": [_button(JOY_BUTTON_LEFT_STICK), _key(KEY_SHIFT)],
+		"interact": [_button(JOY_BUTTON_Y), _key(KEY_E)],
+		"pause": [_button(JOY_BUTTON_START), _key(KEY_ESCAPE)],
+		"voice_mute": [_button(JOY_BUTTON_DPAD_DOWN), _key(KEY_V)],
+		# Look (mouse look is handled separately)
+		"look_left": [_axis(JOY_AXIS_RIGHT_X, -1.0), _key(KEY_LEFT)],
+		"look_right": [_axis(JOY_AXIS_RIGHT_X, 1.0), _key(KEY_RIGHT)],
+		"look_up": [_axis(JOY_AXIS_RIGHT_Y, -1.0), _key(KEY_UP)],
+		"look_down": [_axis(JOY_AXIS_RIGHT_Y, 1.0), _key(KEY_DOWN)],
+		# Black hole showcase camera
+		"zoom_in": [_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0), _key(KEY_EQUAL)],
+		"zoom_out": [_axis(JOY_AXIS_TRIGGER_LEFT, 1.0), _key(KEY_MINUS)],
+		"toggle_auto_orbit": [_button(JOY_BUTTON_X), _key(KEY_O)],
+		# Global
 		"cycle_quality": [_button(JOY_BUTTON_BACK), _key(KEY_F1)],
 		"take_screenshot": [_key(KEY_F12)],
-		"toggle_auto_orbit": [_button(JOY_BUTTON_Y), _key(KEY_SPACE)],
 	}
 
 

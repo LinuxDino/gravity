@@ -16,6 +16,11 @@ const GM := 2800.0
 			_apply_size()
 ## Influence sphere radius in horizon radii (where lensing is computed).
 @export var influence_factor: float = 14.0
+## Pull on players/loose objects: Paczynski-Wiita gravity, a = k*mass/(r - rs)^2.
+## (Game-tuned; scripted asteroid orbits use GM above.)
+@export var pull_per_mass: float = 600.0
+## Cap so the pull stays playable right at the horizon.
+@export var max_pull: float = 80.0
 
 var horizon_radius: float = RADIUS_PER_MASS
 var _feed_glow: float = 0.0
@@ -25,6 +30,7 @@ var _feed_glow: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group(Gravity.GROUP)
 	_apply_size()
 	_apply_quality(Settings.quality)
 	Settings.quality_changed.connect(_apply_quality)
@@ -51,6 +57,22 @@ func influence_radius() -> float:
 ## Distance from the event horizon (negative = inside).
 func distance_to_horizon(world_pos: Vector3) -> float:
 	return world_pos.distance_to(global_position) - horizon_radius
+
+
+## Paczynski-Wiita pseudo-Newtonian pull (ISCO at 3 rs, like the real thing).
+func gravity_at(world_pos: Vector3) -> Vector3:
+	var d := global_position - world_pos
+	var r := d.length()
+	if r < 0.001:
+		return Vector3.ZERO
+	var x := maxf(r - horizon_radius, horizon_radius * 0.1)
+	return d / r * minf(pull_per_mass * mass / (x * x), max_pull)
+
+
+## Static-observer time dilation sqrt(1 - rs/r): 1 far away, 0 at the horizon.
+func time_dilation(world_pos: Vector3) -> float:
+	var r := world_pos.distance_to(global_position)
+	return sqrt(clampf(1.0 - horizon_radius / maxf(r, 0.0001), 0.0, 1.0))
 
 
 func _material() -> ShaderMaterial:

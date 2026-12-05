@@ -17,13 +17,13 @@ The vision changed on 2026-12-05 (planet start, first person, Dyson sphere). See
 - [ ] Physics accuracy pass from `BLACK_HOLE_PHYSICS.md` (after Dino's first look)
 - **Gate:** Dino approves the look.
 
-## M2 — Co-op + voice test ("does multiplayer work?")
-- [ ] GodotSteam integrated (app ID 480)
-- [ ] Host/join through a Steam lobby + invite
-- [ ] 2 first-person players walk on a small round planet (gravity toward its center), synced
-- [ ] Placeholder funny avatar (body + helmet + player color) so friends see each other
-- [ ] Proximity voice with Steam Voice
-- [ ] Time-dilation pitch shift near a test black hole
+## M2 — Co-op + voice test ("does multiplayer work?") — built, waiting for Steam playtest
+- [x] GodotSteam integrated (GDExtension 4.24, app ID 480)
+- [x] Host/join through a Steam lobby + invite (code done; needs a real Steam test by Dino)
+- [x] 2 first-person players walk on a small round planet (gravity toward its center), synced (verified over LAN with 2 instances)
+- [x] Placeholder funny avatar (bobble-head helmet, player color, name tag, glowing visor when talking)
+- [x] Proximity voice: Steam Voice path + LAN mic path (LAN path verified with a test tone)
+- [x] Time-dilation pitch near a test black hole (playback rate = (speaker/listener dilation)^1.5)
 - **Gate:** voice is clear and synced. If not → switch to the Unity fallback now.
 
 ## M3 — Planet prototype ("is destroying a planet fun?")
