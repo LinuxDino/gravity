@@ -8,7 +8,7 @@ extends RigidBody3D
 
 ## Seat = where the player's feet go; eyes are ~1.65 m above.
 const SEATS: Array[Vector3] = [Vector3(0, -0.85, -2.45), Vector3(-0.8, -1.3, -0.4), Vector3(0.8, -1.3, -0.4), Vector3(0, -1.3, 1.0)]
-const EXIT_OFFSET := Vector3(3.6, 0.0, -1.0)
+const EXIT_OFFSET := Vector3(3.4, -1.0, -1.2)
 
 @export var pilot_id: int = 0
 @export var thrust: float = 26.0
@@ -32,7 +32,7 @@ func _ready() -> void:
 	can_sleep = false
 	collision_layer = 1 | 8
 	collision_mask = 1 | 4
-	ShipModel.build($Model as Node3D)
+	_rebuild_model()
 	_build_flames()
 	_engine = AudioStreamPlayer3D.new()
 	var st: AudioStreamOggVorbis = load("res://audio/sfx/kenney/spaceEngine_000.ogg") if ResourceLoader.exists("res://audio/sfx/kenney/spaceEngine_000.ogg") else load("res://audio/sfx/kenney/engineCircular_000.ogg")
@@ -42,6 +42,25 @@ func _ready() -> void:
 	_engine.volume_db = -6.0
 	add_child(_engine)
 	_update_authority()
+
+
+var _junk: float = -1.0
+
+
+## How scrappy the ship looks (1 = level 0 junk, 0 = fully upgraded).
+func junkness() -> float:
+	var w := get_tree().get_first_node_in_group("world") as World if is_inside_tree() else null
+	if w == null:
+		return 1.0
+	return clampf(1.0 - float(w.upgrades.ship_thrust + w.upgrades.tractor) / 6.0, 0.0, 1.0)
+
+
+func _rebuild_model() -> void:
+	var model := $Model as Node3D
+	for c in model.get_children():
+		c.queue_free()
+	_junk = junkness()
+	ShipModel.build(model, 1.0, {}, _junk)
 
 
 func seat_transform(index: int) -> Transform3D:
@@ -161,6 +180,8 @@ func _set_thrusting(on: bool) -> void:
 
 
 func _process(_delta: float) -> void:
+	if absf(junkness() - _junk) > 0.01:
+		_rebuild_model()
 	for f in _flames:
 		f.emitting = thrusting or pilot_id != 0
 		f.amount_ratio = 1.0 if thrusting else 0.3
@@ -173,7 +194,7 @@ func _process(_delta: float) -> void:
 
 
 func _build_flames() -> void:
-	for pos: Vector3 in [Vector3(-1.1, -0.2, 4.6), Vector3(1.1, -0.2, 4.6), Vector3(0, 1.2, 4.2)]:
+	for pos: Vector3 in [Vector3(-2.85, -0.35, 5.4), Vector3(2.85, -0.35, 5.4), Vector3(0, 0.15, 5.05)]:
 		var f := GPUParticles3D.new()
 		f.amount = 50
 		f.lifetime = 0.4

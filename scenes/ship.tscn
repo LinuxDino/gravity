@@ -3,14 +3,18 @@
 [ext_resource type="Script" path="res://scripts/ship/ship.gd" id="1_ship"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hull"]
-radius = 1.7
-height = 7.0
+radius = 1.75
+height = 9.6
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_wings"]
-size = Vector3(8, 0.6, 2)
+size = Vector3(8, 0.4, 2.4)
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_pod"]
+radius = 0.68
+height = 4.9
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_legs"]
-size = Vector3(2.8, 1.2, 3.6)
+size = Vector3(6.2, 1.4, 6.4)
 
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_ship"]
 properties/0/path = NodePath(".:position")
@@ -33,11 +37,19 @@ transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
 shape = SubResource("CapsuleShape3D_hull")
 
 [node name="Wings" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0.9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 1.4)
 shape = SubResource("BoxShape3D_wings")
 
+[node name="PodL" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -2.85, -0.35, 2.65)
+shape = SubResource("CapsuleShape3D_pod")
+
+[node name="PodR" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 2.85, -0.35, 2.65)
+shape = SubResource("CapsuleShape3D_pod")
+
 [node name="Legs" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.1, 0.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.25, 0.2)
 shape = SubResource("BoxShape3D_legs")
 
 [node name="Sync" type="MultiplayerSynchronizer" parent="."]
