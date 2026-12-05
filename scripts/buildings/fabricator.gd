@@ -20,7 +20,7 @@ func host_tick(delta: float) -> void:
 		inv.spend(Balance.RECIPES[recipe]["in"])
 		progress = 0.0
 	working = true
-	progress += delta / float(Balance.RECIPES[recipe]["time"])
+	progress += delta * world().power_factor() / float(Balance.RECIPES[recipe]["time"])
 	if progress >= 1.0:
 		inv.add(recipe, 1)
 		world().effects.play_at.rpc("build", global_position)

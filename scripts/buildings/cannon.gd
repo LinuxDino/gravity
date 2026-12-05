@@ -34,7 +34,7 @@ func host_tick(delta: float) -> void:
 		if r == null or r.holder != 0 or r.global_position.distance_to(intake_point()) > Balance.CANNON_INTAKE:
 			continue
 		_fire(r, target, w)
-		_cooldown = Balance.CANNON_COOLDOWN
+		_cooldown = Balance.CANNON_COOLDOWN / w.power_factor()
 		return
 
 

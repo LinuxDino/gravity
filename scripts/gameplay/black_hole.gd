@@ -14,6 +14,10 @@ signal popped
 			visible = value
 ## Lose mass over time (Hawking evaporation, see Balance). Host only.
 @export var evaporates: bool = false
+## Rock mass swallowed per second (recent average). Brighter disk when high.
+@export var accretion: float = 0.0
+## Base disk brightness (the material's value at start).
+var _base_disk: float = -1.0
 
 const RADIUS_PER_MASS := 2.0
 ## Gravity strength used by scripted orbits (GM in world units).
@@ -69,6 +73,11 @@ func _process(delta: float) -> void:
 		if mass < Balance.POP_MASS:
 			active = false
 			popped.emit()
+	if _base_disk < 0.0:
+		var v: Variant = _material().get_shader_parameter("disk_brightness")
+		_base_disk = float(v) if v != null else 2.5
+	var heat := clampf(accretion * 0.4, 0.0, 3.0)
+	_material().set_shader_parameter("disk_brightness", _base_disk * (1.0 + heat))
 	if _feed_glow > 0.0:
 		_feed_glow = move_toward(_feed_glow, 0.0, delta * 1.5)
 		_material().set_shader_parameter("feed_glow", _feed_glow)

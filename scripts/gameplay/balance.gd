@@ -42,7 +42,7 @@ const FEED_EFFICIENCY := 0.001
 ## Snack Corp containment limit while it hovers over the planet (Act 2).
 const HOLE_MAX_MASS := 3.0
 ## The hole floats higher as it grows so its disk never clips the planet.
-const HOLE_HOVER_PER_RS := 12.0
+const HOLE_HOVER_PER_RS := 13.0
 ## Below this the hole pops (setback: compressor keeps this share of its mass).
 const POP_MASS := 0.12
 const POP_REFUND := 0.35
@@ -63,8 +63,31 @@ const BUILDINGS := {
 		"desc": "Crafts plates, circuits and thrusters for the ship."},
 	"launchpad": {"name": "Launch Pad", "cost": {"rock": 30, "metal": 20},
 		"desc": "Assembles the ship from parts. One per planet."},
+	"collector": {"name": "Accretion Collector", "cost": {"metal": 15, "crystal": 8, "circuit": 2},
+		"desc": "Beams energy out of the accretion disk."},
+	"uplink": {"name": "Dyson Uplink", "cost": {"plate": 6, "circuit": 4, "crystal": 10},
+		"desc": "Launches Dyson panels around the hole. One per planet."},
 }
-const BUILD_ORDER: Array[String] = ["miner", "magnet", "cannon", "fabricator", "launchpad"]
+const BUILD_ORDER: Array[String] = ["miner", "magnet", "cannon", "fabricator", "launchpad", "collector", "uplink"]
+
+# --- Energy + Dyson sphere (Act 4) -------------------------------------------------
+## Accretion rate = rock mass fed per second, averaged over this window.
+const ACCRETION_WINDOW := 15.0
+const COLLECTOR_ENERGY := 1.0
+const COLLECTOR_RANGE := 160.0
+const SEGMENT_ENERGY := 2.0
+## Energy multiplier per unit of accretion rate (feed it faster = more power).
+const ACCRETION_BONUS := 0.25
+## Machines run this much faster while the team has energy, and burn it.
+const POWERED_BOOST := 2.0
+const MACHINE_ENERGY := 0.4
+const SEGMENT_COST := {"plate": 3, "circuit": 2, "crystal": 4}
+const SEGMENT_INTERVAL := 2.5
+const DYSON_RINGS := 3
+const DYSON_SLOTS_PER_RING := 12
+const DYSON_GOAL := 24
+## Ring radius in horizon radii.
+const DYSON_RADIUS_RS := 10.5
 
 # --- Manufacturing (Act 3) ------------------------------------------------------
 const RECIPES := {

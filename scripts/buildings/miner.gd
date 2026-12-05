@@ -19,7 +19,7 @@ func host_tick(delta: float) -> void:
 		return
 	working = true
 	aim = planet.to_global(planet.tile_top(_target))
-	planet.damage_tile(_target, Balance.MINER_DPS * delta)
+	planet.damage_tile(_target, Balance.MINER_DPS * delta * w.power_factor())
 
 
 func _find_target(planet: Planet, w: World) -> int:

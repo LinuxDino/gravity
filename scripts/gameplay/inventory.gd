@@ -7,7 +7,7 @@ signal changed
 
 const RAW_TYPES: Array[String] = ["rock", "metal", "crystal"]
 const PART_TYPES: Array[String] = ["plate", "circuit", "thruster"]
-const TYPES: Array[String] = ["rock", "metal", "crystal", "plate", "circuit", "thruster"]
+const TYPES: Array[String] = ["rock", "metal", "crystal", "plate", "circuit", "thruster", "energy"]
 ## Which resource each planet layer gives.
 const LAYER_RESOURCE: Array[String] = ["rock", "metal", "crystal", "metal", "crystal"]
 
@@ -34,6 +34,10 @@ const LAYER_RESOURCE: Array[String] = ["rock", "metal", "crystal", "metal", "cry
 @export var thruster: int = 0:
 	set(v):
 		thruster = v
+		changed.emit()
+@export var energy: int = 0:
+	set(v):
+		energy = v
 		changed.emit()
 
 

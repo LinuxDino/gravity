@@ -23,6 +23,7 @@ const SHIP_SCENE: PackedScene = preload("res://scenes/ship.tscn")
 @onready var effects: Effects = $Effects
 @onready var inventory: Inventory = $Inventory
 @onready var upgrades: Upgrades = $Upgrades
+@onready var dyson: DysonSwarm = $DysonSwarm
 
 var _slots: Dictionary = {} # peer id -> slot
 var _held: Dictionary = {}  # peer id -> Rock
@@ -33,6 +34,12 @@ var _tidal_t: float = 0.0
 var quake_done: bool = false
 var planet_goal_done: bool = false
 var _autosave_t: float = 60.0
+var dyson_done: bool = false
+var _fed_log: Array = []      # [time, rock mass] of recent meals (host)
+var _energy_frac: float = 0.0
+## Energy per second right now (host computes, HUD shows on the host;
+## clients estimate from synced state).
+var energy_rate: float = 0.0
 var _smoke_seconds: float = -1.0
 var _smoke_tick: float = 1.0
 
@@ -40,6 +47,7 @@ var _smoke_tick: float = 1.0
 func _ready() -> void:
 	add_to_group("world")
 	AudioDirector.play_music("planet")
+	dyson.hole = $BlackHole
 	spawner.spawn_function = _spawn_player
 	rock_spawner.spawn_function = _spawn_rock
 	building_spawner.spawn_function = _spawn_building
@@ -75,6 +83,13 @@ func _on_session_started() -> void:
 			_dev_hole.call_deferred()
 		if "--dev-machines" in OS.get_cmdline_user_args():
 			_dev_machines.call_deferred()
+		if "--dev-dyson" in OS.get_cmdline_user_args():
+			(func() -> void:
+				planet_goal_done = true
+				hole.max_mass = Balance.HOLE_MAX_MASS_SPACE
+				_activate_hole(compressor.intake_point() + compressor.global_basis.y * Balance.hover_height(6.0), 3.0)
+				hole.global_position = compressor.intake_point() + compressor.global_basis.y * Balance.hover_height(hole.horizon_radius)
+				dyson.segments = 30).call_deferred()
 		if "--dev-ship" in OS.get_cmdline_user_args():
 			_dev_ship.call_deferred()
 		if "--dev-pilot" in OS.get_cmdline_user_args():
@@ -158,6 +173,7 @@ func save_data() -> Dictionary:
 		"hole": {"active": hole.active, "mass": hole.mass, "position": SaveGame.vec_to_array(hole.global_position)},
 		"inventory": inventory.to_dict(),
 		"upgrades": upgrades.to_dict(),
+		"dyson": dyson.segments,
 		"ship": SaveGame.vec_to_array(ships.get_child(0).global_position) if ships.get_child_count() > 0 else [],
 		"buildings": bs,
 		"milestones": {"quake": quake_done, "planet_goal": planet_goal_done},
@@ -183,6 +199,8 @@ func load_game(d: Dictionary) -> void:
 	compressor.state = Compressor.State.DONE if st == Compressor.State.COLLAPSING else st
 	inventory.from_dict(d.get("inventory", {}))
 	upgrades.from_dict(d.get("upgrades", {}))
+	dyson.segments = int(d.get("dyson", 0))
+	dyson_done = dyson.segments >= Balance.DYSON_GOAL
 	var ship_pos: Array = d.get("ship", [])
 	if ship_pos.size() == 3:
 		var at := SaveGame.array_to_vec(ship_pos)
@@ -550,6 +568,10 @@ func build_problem(type: String, tile: int, from: Vector3) -> String:
 			return "Too close to another machine"
 	if type == "launchpad" and launch_pad() != null:
 		return "Only one Launch Pad"
+	if type == "uplink":
+		for b: Node in buildings.get_children():
+			if b is DysonUplink:
+				return "Only one Dyson Uplink"
 	if not inventory.can_afford(Balance.BUILDINGS[type]["cost"]):
 		return "Not enough resources"
 	return ""
@@ -652,6 +674,7 @@ func _physics_process(delta: float) -> void:
 	if _autosave_t <= 0.0:
 		_autosave_t = 60.0
 		save_game()
+	_update_energy(delta)
 	_tidal_t -= delta
 	if _tidal_t <= 0.0:
 		_tidal_t = Balance.TIDAL_INTERVAL
@@ -676,7 +699,40 @@ func _tidal_strip(dt: float) -> void:
 			planet.damage_tile(id, Balance.TIDAL_DPS * dt * (1.0 + (reach - d) / reach * 3.0))
 
 
+## Machines run faster while the team has energy.
+func power_factor() -> float:
+	return Balance.POWERED_BOOST if inventory.energy > 0 else 1.0
+
+
+func _update_energy(delta: float) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	while not _fed_log.is_empty() and now - float(_fed_log[0][0]) > Balance.ACCRETION_WINDOW:
+		_fed_log.pop_front()
+	var fed := 0.0
+	for e: Array in _fed_log:
+		fed += float(e[1])
+	hole.accretion = fed / Balance.ACCRETION_WINDOW if hole.active else 0.0
+	var produce := dyson.energy_rate(hole.accretion) if hole.active else 0.0
+	var use := 0.0
+	for n: Node in buildings.get_children():
+		if n is AccretionCollector:
+			produce += (n as AccretionCollector).energy_rate(hole.accretion)
+		elif (n is AutoMiner or n is SnackCannon or n is Fabricator) and (n as Building).working:
+			use += Balance.MACHINE_ENERGY
+	if inventory.energy <= 0:
+		use = 0.0
+	energy_rate = produce - use
+	_energy_frac += energy_rate * delta
+	if absf(_energy_frac) >= 1.0:
+		var units := int(_energy_frac)
+		_energy_frac -= units
+		inventory.energy = maxi(inventory.energy + units, 0)
+
+
 func _check_milestones() -> void:
+	if not dyson_done and dyson.segments >= Balance.DYSON_GOAL:
+		dyson_done = true
+		_milestone.rpc("dyson")
 	var eaten := planet.eaten_fraction()
 	if not quake_done and eaten >= Balance.QUAKE_AT:
 		quake_done = true
@@ -710,6 +766,9 @@ func _milestone(what: String) -> void:
 			hud.show_message("PLANETQUAKE!\nThe crust is giving up. Snack Corp calls this 'progress'.", 5.0)
 		"ship":
 			hud.show_message("THE SHIP IS READY!\nIt's held together with tape and optimism.\nWalk up and press Y / E to board.", 6.0)
+		"dyson":
+			dyson_done = true
+			hud.show_message("DYSON SPHERE ONLINE!\nSnack Corp's stock price just tripled.\nNext: the rest of the galaxy. (Coming in M7)", 7.0)
 		"planet_goal":
 			planet_goal_done = true
 			hole.max_mass = Balance.HOLE_MAX_MASS_SPACE
@@ -774,6 +833,7 @@ func _update_rock_sinks() -> void:
 
 func _eat_rock(r: Rock) -> void:
 	hole.feed(Balance.feed_gain(r.rock_mass, hole.mass))
+	_fed_log.append([Time.get_ticks_msec() / 1000.0, r.rock_mass])
 	effects.play_at.rpc("gulp", r.global_position)
 	_flash_hole.rpc(0.4)
 	_free_rock(r)

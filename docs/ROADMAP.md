@@ -51,10 +51,10 @@ The vision changed on 2026-12-05 (planet start, first person, Dyson sphere). See
 - [x] Team upgrades (mining, jetpack, ship thrusters, tractor) from the pause menu
 - [x] Avatar customizer v1: suit color, visor tint, helmet shape, 5 silly hats, wave + dance emotes (synced)
 
-## M6 — Dyson Sphere (Act 4)
-- [ ] Energy system (solar → accretion collectors → Dyson)
-- [ ] Build Dyson segments around the hole, energy output tied to feeding rate
-- [ ] Energy powers factories and automation
+## M6 — Dyson Sphere (Act 4) — built, waiting for playtest
+- [x] Energy system: accretion rate (feed faster = brighter disk), Accretion Collectors, Dyson panels
+- [x] Dyson Uplink launches panels onto three gyroscope rings around the hole; output tied to the feeding rate; goal 24 panels
+- [x] Energy powers automation: miners, cannons and fabricators run 2× while the team has energy
 
 ## M7 — Galaxy + Ending (Acts 5–6)
 - [ ] Automation tier 2: drones, mass drivers, slingshot rings

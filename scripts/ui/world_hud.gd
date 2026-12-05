@@ -14,15 +14,19 @@ const RES_ICONS := {
 	"plate": preload("res://assets/icons/anvil_lorc.svg"),
 	"circuit": preload("res://assets/icons/gears_lorc.svg"),
 	"thruster": preload("res://assets/icons/rocket_lorc.svg"),
+	"energy": preload("res://assets/icons/energise_lorc.svg"),
 }
 const RES_COLORS := {"rock": Color(0.85, 0.78, 0.8), "metal": Color(1.0, 0.6, 0.35), "crystal": Color(0.4, 0.95, 1.0),
-	"plate": Color(0.8, 0.85, 0.95), "circuit": Color(0.5, 1.0, 0.5), "thruster": Color(1.0, 0.85, 0.3)}
+	"plate": Color(0.8, 0.85, 0.95), "circuit": Color(0.5, 1.0, 0.5), "thruster": Color(1.0, 0.85, 0.3),
+	"energy": Color(0.75, 0.55, 1.0)}
 const BUILD_ICONS := {
 	"miner": preload("res://assets/icons/drill_lorc.svg"),
 	"magnet": preload("res://assets/icons/magnet_lorc.svg"),
 	"cannon": preload("res://assets/icons/laser-blast_lorc.svg"),
 	"fabricator": preload("res://assets/icons/factory_delapouite.svg"),
 	"launchpad": preload("res://assets/icons/crane_delapouite.svg"),
+	"collector": preload("res://assets/icons/lightning-arc_lorc.svg"),
+	"uplink": preload("res://assets/icons/sun_lorc.svg"),
 }
 const MSG_SOUND := preload("res://audio/ui/confirmation_002.ogg")
 
@@ -268,7 +272,7 @@ func _process(_delta: float) -> void:
 	for t: String in _res_labels:
 		var l := _res_labels[t] as Label
 		l.text = str(world.inventory.amount(t))
-		var show := t in Inventory.RAW_TYPES or world.inventory.amount(t) > 0 or world.launch_pad() != null
+		var show := t in Inventory.RAW_TYPES or world.inventory.amount(t) > 0 or (t != "energy" and world.launch_pad() != null)
 		l.visible = show
 		(l.get_parent().get_child(l.get_index() - 1) as Control).visible = show
 	_update_crew(world, local)
@@ -292,6 +296,14 @@ func _update_objective(world: World) -> void:
 		var mood := "Starving!" if left < 30.0 else ("Hungry" if left < 120.0 else "Content")
 		var eaten := world.planet.eaten_fraction()
 		_obj_title.text = "Eat the planet!" if hole.mass > 0.8 else "Keep it fed!"
+		if world.planet_goal_done:
+			_obj_title.text = "Build a Dyson sphere" if not world.dyson_done else "Dyson sphere online"
+			_obj_text.text = "Dyson panels: %d / %d  (Uplink + parts)\nAccretion: %.1f t/s  ·  energy %+.1f/s\nHole mass %.2f · %s" % [
+				world.dyson.segments, Balance.DYSON_GOAL, hole.accretion, world.energy_rate, hole.mass, mood]
+			_obj_bar.value = clampf(float(world.dyson.segments) / Balance.DYSON_GOAL, 0.0, 1.0)
+			_obj_bar2.visible = true
+			_obj_bar2.value = clampf(left / 300.0, 0.0, 1.0)
+			return
 		_obj_text.text = "Black hole mass %.2f  ·  horizon %.1f m\n%s - pops in ~%s without food.\nPlanet eaten: %d%% (goal %d%%)" % [
 			hole.mass, hole.horizon_radius, mood, _fmt_time(left), int(eaten * 100.0), int(Balance.PLANET_GOAL * 100.0)]
 		_obj_bar.value = clampf(hole.mass / Balance.HOLE_MAX_MASS, 0.0, 1.0)
