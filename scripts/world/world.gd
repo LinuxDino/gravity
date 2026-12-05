@@ -1143,6 +1143,7 @@ func _print_smoke_report() -> void:
 		"names": names,
 		"voice_frames": voice_frames,
 		"planet_removed": snappedf(planet.removed_volume, 0.1),
+		"crater_r": snappedf((planet.ground_hit(Vector3(0.35, 1, -0.3)).get("position", Vector3.ZERO) as Vector3).length(), 0.1),
 		"rocks": rocks.get_child_count(),
 		"compressor_mass": compressor.mass_fed,
 		"ship_pos": SaveGame.vec_to_array(ships.get_child(0).global_position) if ships.get_child_count() > 0 else [],
