@@ -108,6 +108,10 @@ func _on_session_started() -> void:
 					lp.global_position = planet.surface_point(Vector3(0.45, 1, 0.25), 1.0)
 					lp.look_pitch = -0.75
 				Input.action_press("tool_primary")).call()
+		if "--dev-quake" in OS.get_cmdline_user_args():
+			(func() -> void:
+				await get_tree().create_timer(1.0).timeout
+				_quake()).call()
 		if "--dev-pause" in OS.get_cmdline_user_args():
 			(func() -> void: hud.call("_set_paused_menu", true)).call_deferred()
 		if "--dev-upgrades" in OS.get_cmdline_user_args():
@@ -1143,6 +1147,7 @@ func _print_smoke_report() -> void:
 		"names": names,
 		"voice_frames": voice_frames,
 		"planet_removed": snappedf(planet.removed_volume, 0.1),
+		"worst_remesh_ms": planet.worst_flush_us / 1000.0,
 		"crater_r": snappedf((planet.ground_hit(Vector3(0.35, 1, -0.3)).get("position", Vector3.ZERO) as Vector3).length(), 0.1),
 		"rocks": rocks.get_child_count(),
 		"compressor_mass": compressor.mass_fed,

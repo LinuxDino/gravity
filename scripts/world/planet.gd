@@ -75,9 +75,17 @@ func _ready() -> void:
 	print("Planet built in %d ms (%d chunks, %d pebbles)" % [Time.get_ticks_msec() - t0, _nodes.size(), _pebble_pos.size()])
 
 
+## Worst remesh frame seen (µs), for perf checks (--perf).
+var worst_flush_us: int = 0
+
+
 func _process(_delta: float) -> void:
 	if not _dirty.is_empty():
-		_flush_dirty(6)
+		var t := Time.get_ticks_usec()
+		_flush_dirty(INF, 4000)
+		var dt := Time.get_ticks_usec() - t
+		if dt > worst_flush_us:
+			worst_flush_us = dt
 
 
 # --- Queries ------------------------------------------------------------------
@@ -341,10 +349,15 @@ func _ensure_buffer(k: Vector3i) -> PackedFloat32Array:
 
 # --- Meshing ------------------------------------------------------------------------
 
-func _flush_dirty(budget: float) -> void:
+## Remesh up to `budget` chunks; with time_us > 0, stop once that much time is spent
+## (always at least one chunk, so backlogs still drain).
+func _flush_dirty(budget: float, time_us: int = 0) -> void:
 	var done := 0
+	var t0 := Time.get_ticks_usec()
 	for k: Vector3i in _dirty.keys():
 		if done >= budget:
+			break
+		if time_us > 0 and done > 0 and Time.get_ticks_usec() - t0 > time_us:
 			break
 		_dirty.erase(k)
 		_remesh(k)
