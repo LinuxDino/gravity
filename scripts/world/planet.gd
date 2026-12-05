@@ -183,10 +183,30 @@ func remove_tile(id: int) -> void:
 	tile_broken.emit(id, c.x, to_global(top), (global_basis * top).normalized())
 
 
+## Remove many tiles at once, locally (loading a save). Rebuilds meshes once.
+func apply_removed(ids: PackedInt32Array) -> void:
+	var dirty := {}
+	for id in ids:
+		if not is_alive(id):
+			continue
+		alive[id] = 0
+		_alive_count -= 1
+		var owner_id := _tile_to_owner[id]
+		if owner_id != -1:
+			remove_shape_owner(owner_id)
+			_owner_to_tile.erase(owner_id)
+			_tile_to_owner[id] = -1
+		var c := tile_coords(id)
+		dirty[Vector2i(c.x, c.y)] = true
+	for k: Vector2i in dirty:
+		_rebuild_mesh(k.x, k.y)
+	surface_gravity = _base_gravity * lerpf(1.0, Balance.MIN_GRAVITY_FRACTION, eaten_fraction())
+
+
 @rpc("authority", "call_remote", "reliable")
 func sync_removed(ids: PackedInt32Array) -> void:
-	for id in ids:
-		remove_tile(id)
+	apply_removed(ids)
+
 
 
 # --- Geometry -----------------------------------------------------------------

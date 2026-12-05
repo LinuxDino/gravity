@@ -46,6 +46,14 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 12)
 	panel.add_child(v)
 
+	var cont := CheckBox.new()
+	cont.text = "Continue saved planet"
+	cont.button_pressed = SaveGame.exists()
+	cont.disabled = not SaveGame.exists()
+	cont.toggled.connect(func(on: bool) -> void: Net.load_save = on)
+	Net.load_save = cont.button_pressed
+	v.add_child(cont)
+
 	var host_steam := _button(v, "Host co-op (Steam)", func() -> void:
 		Net.prepare_steam_host()
 		Net.go_to_world())

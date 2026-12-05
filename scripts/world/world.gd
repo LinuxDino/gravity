@@ -28,6 +28,7 @@ var _tidal_t: float = 0.0
 ## Host-tracked milestones (synced via _milestone RPC).
 var quake_done: bool = false
 var planet_goal_done: bool = false
+var _autosave_t: float = 60.0
 var _smoke_seconds: float = -1.0
 var _smoke_tick: float = 1.0
 
@@ -61,6 +62,9 @@ func _on_session_started() -> void:
 		for id in multiplayer.get_peers():
 			_on_peer_connected(id)
 		_update_target_mass()
+		if Net.load_save:
+			Net.load_save = false
+			load_game(SaveGame.read())
 		if "--dev-hole" in OS.get_cmdline_user_args():
 			_dev_hole.call_deferred()
 		if "--dev-machines" in OS.get_cmdline_user_args():
@@ -101,6 +105,56 @@ func _dev_machines() -> void:
 		request_build(types[i], best)
 	if p:
 		p.global_position = spawn_point(0)
+
+
+# --- Save / load (host) -------------------------------------------------------
+
+func save_data() -> Dictionary:
+	var bs: Array = []
+	for n: Node in buildings.get_children():
+		var b := n as Building
+		bs.append({"type": b.type, "tile": b.anchor_tile})
+	return {
+		"planet_removed": Array(planet.removed_tiles()),
+		"compressor": {"mass_fed": compressor.mass_fed, "target_mass": compressor.target_mass, "state": compressor.state},
+		"hole": {"active": hole.active, "mass": hole.mass, "position": SaveGame.vec_to_array(hole.global_position)},
+		"inventory": inventory.to_dict(),
+		"buildings": bs,
+		"milestones": {"quake": quake_done, "planet_goal": planet_goal_done},
+	}
+
+
+func save_game() -> bool:
+	if not multiplayer.is_server():
+		return false
+	return SaveGame.write(save_data())
+
+
+func load_game(d: Dictionary) -> void:
+	if d.is_empty() or not multiplayer.is_server():
+		return
+	planet.apply_removed(PackedInt32Array(d.get("planet_removed", [])))
+	for id in multiplayer.get_peers():
+		planet.sync_removed.rpc_id(id, planet.removed_tiles())
+	var c: Dictionary = d.get("compressor", {})
+	compressor.mass_fed = float(c.get("mass_fed", 0.0))
+	compressor.target_mass = float(c.get("target_mass", compressor.target_mass))
+	var st := int(c.get("state", Compressor.State.CHARGING))
+	compressor.state = Compressor.State.DONE if st == Compressor.State.COLLAPSING else st
+	inventory.from_dict(d.get("inventory", {}))
+	var m: Dictionary = d.get("milestones", {})
+	quake_done = bool(m.get("quake", false))
+	planet_goal_done = bool(m.get("planet_goal", false))
+	var h: Dictionary = d.get("hole", {})
+	if bool(h.get("active", false)):
+		_activate_hole.rpc(SaveGame.array_to_vec(h.get("position")), float(h.get("mass", Balance.HOLE_START_MASS)))
+	for b: Dictionary in d.get("buildings", []):
+		var tile := int(b.get("tile", -1))
+		if planet.is_alive(tile):
+			_next_building_id += 1
+			building_spawner.spawn({"id": _next_building_id, "type": String(b.get("type")), "tile": tile,
+				"pos": planet.to_global(planet.tile_top(tile))})
+	hud.show_message("Welcome back. The void missed you.", 4.0)
 
 
 # --- Players ----------------------------------------------------------------
@@ -370,6 +424,10 @@ func _physics_process(delta: float) -> void:
 		var up := compressor.global_basis.y
 		var want := compressor.intake_point() + up * Balance.hover_height(hole.horizon_radius)
 		hole.global_position = hole.global_position.lerp(want, clampf(delta * 0.5, 0.0, 1.0))
+	_autosave_t -= delta
+	if _autosave_t <= 0.0:
+		_autosave_t = 60.0
+		save_game()
 	_tidal_t -= delta
 	if _tidal_t <= 0.0:
 		_tidal_t = Balance.TIDAL_INTERVAL

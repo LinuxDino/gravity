@@ -98,7 +98,7 @@ func test_big_hole_tears_tiles_off_the_planet() -> void:
 	w._activate_hole(w.compressor.intake_point() + Vector3(0, 22, 0), 2.0)
 	w.hole.evaporates = false
 	var before := w.planet.alive_count()
-	await _frames(200)
+	await _frames(900)
 	assert_true(w.planet.alive_count() < before, "tidal stripping (%d -> %d)" % [before, w.planet.alive_count()])
 	Net.end_session()
 

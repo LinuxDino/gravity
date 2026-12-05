@@ -35,6 +35,8 @@ var lobby_id: int = 0
 var enet_address: String = "127.0.0.1"
 var enet_port: int = ENET_PORT
 var _pending_steam_lobby: int = 0
+## Host: continue from the save file when the world starts.
+var load_save: bool = false
 
 
 func _ready() -> void:
@@ -141,6 +143,9 @@ func describe() -> String:
 
 
 func end_session(reason: String = "") -> void:
+	var w := get_tree().get_first_node_in_group("world")
+	if w and multiplayer.multiplayer_peer and multiplayer.is_server() and w.has_method("save_game"):
+		w.call("save_game")
 	if steam_ok and lobby_id != 0:
 		steam.call("leaveLobby", lobby_id)
 	lobby_id = 0
@@ -231,7 +236,10 @@ func _check_command_line() -> void:
 		prepare_steam_join(int(args[i + 1]))
 		go_to_world()
 		return
-	for a in OS.get_cmdline_user_args():
+	var user_args := OS.get_cmdline_user_args()
+	if user_args.size() > 0:
+		load_save = "--continue" in user_args
+	for a in user_args:
 		if a == "--host-enet":
 			prepare_enet_host()
 			go_to_world()
