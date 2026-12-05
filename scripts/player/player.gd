@@ -55,6 +55,14 @@ var _spaghetti_t: float = 0.0
 var _spaghetti_dir: Vector3 = Vector3.UP
 var _flame: GPUParticles3D
 var _emote_t: float = 0.0
+var _step_dist: float = 0.0
+var _was_on_floor: bool = true
+var _feet: AudioStreamPlayer3D
+const STEPS: Array[AudioStream] = [
+	preload("res://audio/sfx/step_0.wav"), preload("res://audio/sfx/step_1.wav"),
+	preload("res://audio/sfx/step_2.wav"), preload("res://audio/sfx/step_3.wav"),
+]
+const LAND := preload("res://audio/sfx/land.wav")
 var build: BuildController
 ## Ship we're sitting in (null = on foot) and seat index (0 = pilot).
 var vehicle: Ship = null
@@ -79,6 +87,10 @@ func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
 	_build_flame()
+	_feet = AudioStreamPlayer3D.new()
+	_feet.unit_size = 4.0
+	_feet.volume_db = -8.0
+	add_child(_feet)
 	build = BuildController.new()
 	build.name = "Build"
 	add_child(build)
@@ -119,6 +131,7 @@ func _process(delta: float) -> void:
 	if _flame:
 		_flame.emitting = jetting
 	_update_emote(delta)
+	_footsteps(delta)
 	# Spaghettification: stretch toward the hole.
 	var stretch := 1.0
 	if spaghetti:
@@ -221,6 +234,31 @@ func exit_vehicle(at: Vector3) -> void:
 	set_vehicle(null, -1)
 	global_position = at
 	velocity = Vector3.ZERO
+
+
+## Footsteps from movement (works for remote players too: uses synced position).
+var _last_pos: Vector3 = Vector3.ZERO
+
+
+func _footsteps(delta: float) -> void:
+	if DisplayServer.get_name() == "headless" or vehicle != null:
+		_last_pos = global_position
+		return
+	var moved := global_position - _last_pos
+	_last_pos = global_position
+	var grounded := is_on_floor() if is_local() else moved.dot(up) > -0.5 * delta and not jetting
+	if is_local() and grounded and not _was_on_floor:
+		_feet.stream = LAND
+		_feet.play()
+	_was_on_floor = grounded
+	var horizontal := (moved - up * moved.dot(up)).length()
+	if grounded and horizontal < 2.0:
+		_step_dist += horizontal
+		if _step_dist > 1.7:
+			_step_dist = 0.0
+			_feet.stream = STEPS[randi() % STEPS.size()]
+			_feet.pitch_scale = randf_range(0.9, 1.15)
+			_feet.play()
 
 
 func _update_emote(delta: float) -> void:

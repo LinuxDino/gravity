@@ -63,10 +63,12 @@ The vision changed on 2026-12-05 (planet start, first person, Dyson sphere). See
 - [x] New Universe+: the next universe keeps upgrades (+1) and starting resources
 - **Gate:** a full run takes 4–6 hours and the pacing holds.
 
-## M8 — Polish & Steam
-- [ ] Menus, settings, quality presets, rebinding
+## M8 — Polish & Steam — in progress
+- [x] Menus, settings (volumes, sensitivity, invert Y, FOV, fullscreen, quality presets), rebinding
 - [ ] Customizer v2: unlockable cosmetics from feeding milestones
-- [ ] Music + full SFX pass
-- [ ] Steam app ID, achievements, store page, trailer capture
-- [ ] macOS signing/notarization, Windows + Linux builds
-- [ ] Playtests with friends → balance the pacing
+- [x] Music (2 CC0 ambient tracks) + SFX pass (Kenney CC0 + procedural footsteps/landing)
+- [x] Black hole shader physics pass (temperature profile, beaming, lensing fade)
+- [ ] Steam app ID, achievements, store page, trailer capture (needs a real app ID)
+- [x] Windows + Linux export presets (`tools/export.sh all`)
+- [ ] macOS signing/notarization (needs Dino's Apple Developer account)
+- [ ] Playtests with friends → balance the pacing (all numbers in `scripts/gameplay/balance.gd`)

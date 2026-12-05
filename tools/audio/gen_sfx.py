@@ -61,3 +61,13 @@ save("mine_loop", (0.6 * saw + 0.4 * np.sin(2 * np.pi * 330 * t)) * wob, 0.4)
 x = lowpass(noise(n), 0.15)
 save("jetpack_loop", x, 0.35)
 print("ok", sorted(p.name for p in OUT.iterdir()))
+
+# Footsteps (soft gravelly crunches, 4 variations) and a landing thud.
+for k in range(4):
+    n = int(SR * 0.16)
+    x = lowpass(noise(n), 0.18 + 0.05 * k) * env(n, 0.002, 0.035 + 0.01 * k)
+    x += 0.4 * sweep(140 - 15 * k, 70, 0.16) * env(n, 0.001, 0.03)
+    save(f"step_{k}", x, 0.5)
+n = int(SR * 0.35)
+save("land", lowpass(noise(n), 0.06) * env(n, 0.002, 0.08) + 0.7 * sweep(120, 40, 0.35) * env(n, 0.001, 0.07), 0.7)
+print("steps ok")

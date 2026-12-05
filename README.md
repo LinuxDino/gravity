@@ -12,7 +12,7 @@ A first-person co-op space game. Stranded on a planet, you and up to 3 friends b
 - Main story 4–6 hours, then endless mode
 - Made in Godot 4
 
-**Status:** M0 setup, M1 black hole visuals and M2 co-op/voice build done (M2 waiting for a Steam playtest). See `docs/ROADMAP.md`.
+**Status:** the whole run is playable end to end (M0–M7 built, M8 polish in progress). Waiting for Dino's playtests. See `docs/PLAYTEST.md`. See `docs/ROADMAP.md`.
 
 **Credits:** game direction by Dino (LinuxDino). Built with Claude.
 
@@ -20,6 +20,7 @@ A first-person co-op space game. Stranded on a planet, you and up to 3 friends b
 ```bash
 tools/test.sh                      # headless tests
 tools/screenshot.sh out.png -- --yaw=0.6 --pitch=-0.2 --dist=75   # real-renderer screenshot
-tools/net_smoke.sh                 # 2 game instances over LAN: players + voice sync
-tools/export.sh macOS              # build/macos/SingularitySnacks.zip
+tools/net_smoke.sh                 # 2 game instances over LAN: players, voice, mining sync
+tools/net_smoke_ship.sh            # client boards and flies the host's ship
+tools/export.sh all                # macOS (.zip), Linux, Windows into build/
 ```
