@@ -130,6 +130,13 @@ func _on_session_started() -> void:
 					lp.look_pitch = -0.4
 					lp.build.set_active(true)
 					lp.build.index = int(_dev_arg("--dev-build-index=", "2"))).call()
+		if "--dev-rocks" in OS.get_cmdline_user_args():
+			(func() -> void:
+				# One rock from each planet layer, side by side in front of spawn.
+				await get_tree().create_timer(0.3).timeout
+				for l in 3:
+					var g := ground_point(Vector3(0.5, 1, 0.3 + l * 0.06))
+					spawn_rocks(g + g.normalized() * 1.0, g.normalized(), l, 1)).call()
 		if "--dev-dig" in OS.get_cmdline_user_args():
 			(func() -> void:
 				# A crater down to the mantle and a sloped tunnel next to spawn.

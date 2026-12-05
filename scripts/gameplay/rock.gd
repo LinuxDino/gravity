@@ -22,6 +22,18 @@ const LAYER_ROGUE := 7
 const ROCK_SHADER := preload("res://shaders/asteroid.gdshader")
 const LAYER_ROCK := 4
 const MASK_ROCK := 1 | 4
+## Per layer (same order as COLORS): [vein colour, vein amount, glow, specks].
+const LAYER_LOOK: Array = [
+	[Color(0.93, 0.9, 0.84), 0.0, 0.0, 0.8], # crust: pale specks
+	[Color(1.0, 0.55, 0.15), 1.0, 1.6, 0.0], # mantle: glowing orange veins
+	[Color(0.3, 0.85, 1.0), 1.0, 3.0, 0.3], # deep core: cyan crystal seams
+	[Color(0.85, 0.8, 0.72), 0.0, 0.0, 0.5], # asteroid
+	[Color(0.9, 0.9, 0.95), 0.0, 0.0, 0.4], # moon
+	[Color(0.5, 0.9, 0.6), 0.6, 0.5, 0.0], # planetoid
+	[Color(1.0, 0.9, 0.6), 0.0, 0.0, 0.0], # star
+	[Color(0.0, 0.0, 0.0), 0.0, 0.0, 0.0], # rogue hole
+]
+
 static var _materials: Array[ShaderMaterial] = []
 
 var layer: int = 0
@@ -83,6 +95,11 @@ static func material_for(l: int) -> ShaderMaterial:
 			m.set_shader_parameter("rock_color", c[0])
 			m.set_shader_parameter("rock_color_b", c[1])
 			m.set_shader_parameter("bumpiness", 0.25)
+			var look: Array = LAYER_LOOK[mini(_materials.size(), LAYER_LOOK.size() - 1)]
+			m.set_shader_parameter("vein_color", look[0])
+			m.set_shader_parameter("vein_amount", look[1])
+			m.set_shader_parameter("vein_glow", look[2])
+			m.set_shader_parameter("speck_amount", look[3])
 			_materials.append(m)
 	return _materials[clampi(l, 0, _materials.size() - 1)]
 
