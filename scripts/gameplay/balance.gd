@@ -34,9 +34,15 @@ const INTAKE_PULL := 18.0
 const HOLE_START_MASS := 0.3
 const HOLE_HOVER_HEIGHT := 22.0
 ## Hawking-style evaporation: dM/dt = -EVAPORATION / M^2 (small holes die fast).
-const EVAPORATION := 0.00025
-## Hole mass gained per unit of rock mass fed.
-const FEED_EFFICIENCY := 0.012
+## Unfed, a fresh 0.3 hole lasts ~3.5 min.
+const EVAPORATION := 0.00004
+## Growth: dM = FEED_EFFICIENCY * rock_mass / M (bigger holes need more food).
+## Eating ~60% of the planet takes a fresh hole to roughly the cap.
+const FEED_EFFICIENCY := 0.001
+## Snack Corp containment limit while it hovers over the planet (Act 2).
+const HOLE_MAX_MASS := 3.0
+## The hole floats higher as it grows so its disk never clips the planet.
+const HOLE_HOVER_PER_RS := 12.0
 ## Below this the hole pops (setback: compressor keeps this share of its mass).
 const POP_MASS := 0.12
 const POP_REFUND := 0.35
@@ -64,6 +70,28 @@ const MAGNET_PULL := 22.0
 const CANNON_INTAKE := 2.6
 const CANNON_COOLDOWN := 0.5
 const CANNON_SPEED := 34.0
+
+
+# --- Eating the planet (Act 2) ---------------------------------------------
+## Tiles within (horizon radius * TIDAL_FACTOR) of the hole get torn off.
+const TIDAL_FACTOR := 16.0
+const TIDAL_MAX_REACH := 90.0
+const TIDAL_DPS := 0.25
+const TIDAL_INTERVAL := 0.5
+## Share of the planet eaten that triggers the big quake / the Act 2 goal.
+const QUAKE_AT := 0.3
+const QUAKE_TILES := 40
+const PLANET_GOAL := 0.6
+## Surface gravity at 0% left (fraction of the original).
+const MIN_GRAVITY_FRACTION := 0.45
+
+
+static func feed_gain(rock_mass: float, hole_mass: float) -> float:
+	return FEED_EFFICIENCY * rock_mass / maxf(hole_mass, HOLE_START_MASS)
+
+
+static func hover_height(horizon_radius: float) -> float:
+	return maxf(HOLE_HOVER_HEIGHT, horizon_radius * HOLE_HOVER_PER_RS)
 
 
 static func collapse_mass(players: int) -> float:

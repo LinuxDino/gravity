@@ -91,3 +91,25 @@ func test_pocketing_rocks_fills_team_inventory() -> void:
 	assert_true(w.inventory.spend({"metal": 1}), "can spend")
 	assert_true(not w.inventory.spend({"crystal": 99}), "can't overspend")
 	Net.end_session()
+
+
+func test_big_hole_tears_tiles_off_the_planet() -> void:
+	var w: World = await _world()
+	w._activate_hole(w.compressor.intake_point() + Vector3(0, 22, 0), 2.0)
+	w.hole.evaporates = false
+	var before := w.planet.alive_count()
+	await _frames(200)
+	assert_true(w.planet.alive_count() < before, "tidal stripping (%d -> %d)" % [before, w.planet.alive_count()])
+	Net.end_session()
+
+
+func test_quake_breaks_many_tiles_and_gravity_weakens() -> void:
+	var w: World = await _world()
+	var g0 := w.planet.surface_gravity
+	var before := w.planet.alive_count()
+	w._quake()
+	await _frames(2)
+	assert_true(before - w.planet.alive_count() >= Balance.QUAKE_TILES - 1, "quake broke tiles")
+	assert_true(w.planet.surface_gravity < g0, "gravity weaker")
+	assert_true(w.quake_done, "milestone recorded")
+	Net.end_session()

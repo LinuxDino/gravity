@@ -27,6 +27,8 @@ var _tile_to_owner: PackedInt32Array
 var _meshes: Array[MeshInstance3D] = []
 var _materials: Array[ShaderMaterial] = []
 var _core_mesh: MeshInstance3D
+var _base_gravity: float = Balance.PLANET_GRAVITY
+var _alive_count: int = 0
 
 
 func _ready() -> void:
@@ -34,6 +36,8 @@ func _ready() -> void:
 	var total := Balance.LAYERS.size() * 6 * n * n
 	alive.resize(total)
 	alive.fill(1)
+	_alive_count = total
+	_base_gravity = surface_gravity
 	_tile_to_owner.resize(total)
 	_tile_to_owner.fill(-1)
 	for l in Balance.LAYERS.size():
@@ -63,7 +67,12 @@ func tile_count() -> int:
 
 
 func alive_count() -> int:
-	return alive.count(1)
+	return _alive_count
+
+
+## Share of the planet's tiles that are gone (0..1).
+func eaten_fraction() -> float:
+	return 1.0 - float(_alive_count) / float(maxi(alive.size(), 1))
 
 
 func tile_id(layer: int, face: int, i: int, j: int) -> int:
@@ -160,6 +169,9 @@ func remove_tile(id: int) -> void:
 	if not is_alive(id):
 		return
 	alive[id] = 0
+	_alive_count -= 1
+	# Less planet, less gravity (but keep it walkable).
+	surface_gravity = _base_gravity * lerpf(1.0, Balance.MIN_GRAVITY_FRACTION, eaten_fraction())
 	var c := tile_coords(id)
 	_rebuild_mesh(c.x, c.y)
 	var owner_id := _tile_to_owner[id]

@@ -83,9 +83,13 @@ func seconds_left() -> float:
 	return (pow(mass, 3.0) - pow(Balance.POP_MASS, 3.0)) / (3.0 * Balance.EVAPORATION)
 
 
+## Cap for mass (INF = none).
+var max_mass: float = INF
+
+
 ## Something fell in. Adds mass and flashes the disk.
 func feed(amount: float) -> void:
-	mass += amount
+	mass = minf(mass + amount, max_mass)
 	_feed_glow = minf(_feed_glow + 0.5, 2.0)
 	fed.emit(amount)
 

@@ -24,6 +24,10 @@ var _slots: Dictionary = {} # peer id -> slot
 var _held: Dictionary = {}  # peer id -> Rock
 var _next_rock_id: int = 0
 var _next_building_id: int = 0
+var _tidal_t: float = 0.0
+## Host-tracked milestones (synced via _milestone RPC).
+var quake_done: bool = false
+var planet_goal_done: bool = false
 var _smoke_seconds: float = -1.0
 var _smoke_tick: float = 1.0
 
@@ -41,6 +45,7 @@ func _ready() -> void:
 	hole.popped.connect(_on_hole_popped)
 	hole.active = false
 	hole.evaporates = true
+	hole.max_mass = Balance.HOLE_MAX_MASS
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--smoke-seconds="):
 			_smoke_seconds = float(a.get_slice("=", 1))
@@ -64,7 +69,11 @@ func _on_session_started() -> void:
 
 ## Dev/screenshot shortcut: skip to the black hole with some rocks around.
 func _dev_hole() -> void:
-	_activate_hole.rpc(compressor.intake_point() + compressor.global_basis.y * Balance.HOLE_HOVER_HEIGHT, 0.6)
+	var m := 0.6
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--dev-hole-mass="):
+			m = float(a.get_slice("=", 1))
+	_activate_hole.rpc(compressor.intake_point() + compressor.global_basis.y * Balance.HOLE_HOVER_HEIGHT, m)
 	compressor.state = Compressor.State.DONE
 	for i in 4:
 		var dir := Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)).normalized()
@@ -326,6 +335,8 @@ func _on_tile_broken(tile_id: int, layer: int, center: Vector3, normal: Vector3)
 		var jitter := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 1.5
 		var pos := center + normal * 1.6 + jitter
 		var vel := normal * randf_range(3.0, 7.0) + jitter * 1.5
+		if hole.active and center.distance_to(hole.global_position) < minf(hole.horizon_radius * Balance.TIDAL_FACTOR, Balance.TIDAL_MAX_REACH):
+			vel += (hole.global_position - center).normalized() * 8.0
 		_next_rock_id += 1
 		rock_spawner.spawn({
 			"id": _next_rock_id, "pos": pos, "vel": vel, "layer": layer,
@@ -354,6 +365,70 @@ func _physics_process(delta: float) -> void:
 	for b: Node in buildings.get_children():
 		if not b.is_queued_for_deletion():
 			(b as Building).host_tick(delta)
+	if hole.active:
+		# Float higher as it grows (smoothly).
+		var up := compressor.global_basis.y
+		var want := compressor.intake_point() + up * Balance.hover_height(hole.horizon_radius)
+		hole.global_position = hole.global_position.lerp(want, clampf(delta * 0.5, 0.0, 1.0))
+	_tidal_t -= delta
+	if _tidal_t <= 0.0:
+		_tidal_t = Balance.TIDAL_INTERVAL
+		_tidal_strip(Balance.TIDAL_INTERVAL)
+		_check_milestones()
+
+
+## The hole tears exposed tiles off the planet when it gets big enough.
+func _tidal_strip(dt: float) -> void:
+	if not hole.active:
+		return
+	var reach := minf(hole.horizon_radius * Balance.TIDAL_FACTOR, Balance.TIDAL_MAX_REACH)
+	var hp := hole.global_position
+	if hp.length() - planet.radius > reach:
+		return
+	for id in planet.tile_count():
+		if not planet.is_exposed(id) or planet.is_foundation(id):
+			continue
+		var top := planet.to_global(planet.tile_top(id))
+		var d := top.distance_to(hp)
+		if d < reach:
+			planet.damage_tile(id, Balance.TIDAL_DPS * dt * (1.0 + (reach - d) / reach * 3.0))
+
+
+func _check_milestones() -> void:
+	var eaten := planet.eaten_fraction()
+	if not quake_done and eaten >= Balance.QUAKE_AT:
+		quake_done = true
+		_quake()
+	if not planet_goal_done and eaten >= Balance.PLANET_GOAL:
+		planet_goal_done = true
+		_milestone.rpc("planet_goal")
+
+
+## The crust gives way: a ring of exposed tiles breaks at once.
+func _quake() -> void:
+	_milestone.rpc("quake")
+	var candidates: Array[int] = []
+	for id in planet.tile_count():
+		if planet.is_exposed(id) and not planet.is_foundation(id):
+			candidates.append(id)
+	candidates.shuffle()
+	for i in mini(Balance.QUAKE_TILES, candidates.size()):
+		planet.damage_tile(candidates[i], 999.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _milestone(what: String) -> void:
+	match what:
+		"quake":
+			quake_done = true
+			effects.play_at("rumble", planet.global_position + Vector3.UP * planet.radius)
+			effects.play_at("boom", planet.global_position + Vector3.UP * planet.radius)
+			for p: Node in players.get_children():
+				(p as Player).add_shake(1.2)
+			hud.show_message("PLANETQUAKE!\nThe crust is giving up. Snack Corp calls this 'progress'.", 5.0)
+		"planet_goal":
+			planet_goal_done = true
+			hud.show_message("%d%% OF THE PLANET EATEN!\nSnack Corp is shipping you a ship. (Coming in M5)" % int(Balance.PLANET_GOAL * 100.0), 6.0)
 
 
 func _update_held(_delta: float) -> void:
@@ -398,7 +473,7 @@ func _update_rock_sinks() -> void:
 
 
 func _eat_rock(r: Rock) -> void:
-	hole.feed(r.rock_mass * Balance.FEED_EFFICIENCY)
+	hole.feed(Balance.feed_gain(r.rock_mass, hole.mass))
 	effects.play_at.rpc("gulp", r.global_position)
 	_flash_hole.rpc(0.4)
 	_free_rock(r)

@@ -276,9 +276,11 @@ func _update_objective(world: World) -> void:
 		_obj_title.text = "Keep it fed!"
 		var left := hole.seconds_left()
 		var mood := "Starving!" if left < 30.0 else ("Hungry" if left < 120.0 else "Content")
-		_obj_text.text = "Black hole mass %.2f  ·  horizon %.1f m\n%s - pops in ~%s without food.\nThrow rocks up into it." % [
-			hole.mass, hole.horizon_radius, mood, _fmt_time(left)]
-		_obj_bar.value = clampf(hole.mass / 1.5, 0.0, 1.0)
+		var eaten := world.planet.eaten_fraction()
+		_obj_title.text = "Eat the planet!" if hole.mass > 0.8 else "Keep it fed!"
+		_obj_text.text = "Black hole mass %.2f  ·  horizon %.1f m\n%s - pops in ~%s without food.\nPlanet eaten: %d%% (goal %d%%)" % [
+			hole.mass, hole.horizon_radius, mood, _fmt_time(left), int(eaten * 100.0), int(Balance.PLANET_GOAL * 100.0)]
+		_obj_bar.value = clampf(hole.mass / Balance.HOLE_MAX_MASS, 0.0, 1.0)
 		_obj_bar2.visible = true
 		_obj_bar2.value = clampf(left / 300.0, 0.0, 1.0)
 		_obj_bar2.modulate = Color(1, 0.35, 0.3) if left < 30.0 else Color.WHITE
