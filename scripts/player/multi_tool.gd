@@ -23,6 +23,9 @@ var aim_state: int = Aim.NONE
 @onready var beam: MeshInstance3D = $Beam
 @onready var tractor: MeshInstance3D = $Tractor
 @onready var hum: AudioStreamPlayer3D = $Hum
+var _dust: GPUParticles3D
+var _sparks: GPUParticles3D
+var _glow: OmniLight3D
 
 
 func _ready() -> void:
@@ -38,6 +41,14 @@ func _ready() -> void:
 	var bm := (beam.mesh.surface_get_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
 	bm.albedo_color = c.lightened(0.3)
 	beam.material_override = bm
+	_dust = _particles(28, 0.9, Color(0.75, 0.68, 0.72, 0.8), Color(0.5, 0.45, 0.5, 0.0), 1.2, 2.5, 4.0, 0.9)
+	_sparks = _particles(40, 0.45, Color(1.0, 0.85, 0.5, 1.0), Color(1.0, 0.35, 0.05, 0.0), 6.0, 12.0, 6.0, 0.18)
+	_glow = OmniLight3D.new()
+	_glow.light_color = Color(1.0, 0.55, 0.2)
+	_glow.light_energy = 0.0
+	_glow.omni_range = 4.0
+	_glow.top_level = true
+	add_child(_glow)
 	await get_tree().process_frame
 	viewmodel.visible = player.is_local()
 
@@ -139,6 +150,23 @@ func _local_input(delta: float) -> void:
 		player.mining = false
 
 
+var _ground_check_t: float = 0.0
+var _ground_cached: bool = false
+
+
+## Is the beam end touching the planet? (cheap check, refreshed 10x/s)
+func _hits_ground() -> bool:
+	_ground_check_t -= get_process_delta_time()
+	if _ground_check_t <= 0.0:
+		_ground_check_t = 0.1
+		var w := world()
+		_ground_cached = false
+		if w:
+			var r := (player.beam_end - w.planet.global_position).length()
+			_ground_cached = r < w.planet.radius + 2.5
+	return _ground_cached
+
+
 func near_ship() -> Ship:
 	for s: Node in get_tree().get_nodes_in_group("ships"):
 		if (s as Node3D).global_position.distance_to(player.global_position) < Balance.BOARD_RANGE:
@@ -179,7 +207,55 @@ func _rock_in_aim(hit: Dictionary, from: Vector3, dir: Vector3) -> Rock:
 	return best
 
 
+func _particles(amount: int, life: float, c0: Color, c1: Color, vmin: float, vmax: float, energy: float, size: float) -> GPUParticles3D:
+	var gp := GPUParticles3D.new()
+	gp.amount = amount
+	gp.lifetime = life
+	gp.local_coords = false
+	gp.top_level = true
+	gp.emitting = false
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 0, 1)
+	pm.spread = 55.0
+	pm.initial_velocity_min = vmin
+	pm.initial_velocity_max = vmax
+	pm.gravity = Vector3.ZERO
+	pm.damping_min = 2.0
+	pm.damping_max = 5.0
+	pm.scale_min = 0.6
+	pm.scale_max = 1.4
+	var g := Gradient.new()
+	g.set_color(0, c0)
+	g.set_color(1, c1)
+	var ramp := GradientTexture1D.new()
+	ramp.gradient = g
+	pm.color_ramp = ramp
+	gp.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/trail_particle.gdshader")
+	m.set_shader_parameter("energy", energy)
+	q.material = m
+	gp.draw_pass_1 = q
+	gp.visibility_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40))
+	add_child(gp)
+	return gp
+
+
 func _update_visuals() -> void:
+	# Drill contact: dust + sparks + a hot glow where the beam meets the ground.
+	var drilling := player.mining and muzzle_position().distance_to(player.beam_end) < Balance.MINE_RANGE + 1.0 and _hits_ground()
+	if _dust:
+		_dust.emitting = drilling
+		_sparks.emitting = drilling
+		if drilling:
+			var back := (muzzle_position() - player.beam_end).normalized()
+			for gp: GPUParticles3D in [_dust, _sparks]:
+				gp.global_position = player.beam_end + back * 0.2
+				gp.global_basis = Basis.looking_at(-back, Vector3.UP if absf(back.y) < 0.95 else Vector3.RIGHT)
+			_glow.global_position = player.beam_end + back * 0.5
+		_glow.light_energy = lerpf(_glow.light_energy, 3.0 if drilling else 0.0, 0.3)
 	if player.is_local():
 		viewmodel.visible = not player.is_pilot()
 	var start := muzzle_position()

@@ -45,15 +45,17 @@ void fragment() {
 	float rough = 0.92;
 	float metal = 0.0;
 	if (layer == 0) {
-		vec3 dust = vec3(0.74, 0.66, 0.70);
-		vec3 rock = vec3(0.42, 0.36, 0.44);
-		vec3 dark = vec3(0.26, 0.22, 0.30);
+		vec3 dust = vec3(0.52, 0.47, 0.52);
+		vec3 rock = vec3(0.34, 0.29, 0.36);
+		vec3 dark = vec3(0.17, 0.14, 0.21);
 		col = mix(rock, dark, smoothstep(0.35, 0.75, n1));
 		col = mix(col, col * 0.82, band * (1.0 - upness));
 		// Regolith dust settles on upward faces near the original surface.
 		float dusty = smoothstep(0.55, 0.95, upness) * smoothstep(r_surface - 4.0, r_surface - 0.5, r);
-		col = mix(col, dust * (0.9 + 0.2 * n3), dusty);
-		col *= 0.85 + 0.3 * n2;
+		col = mix(col, dust * (0.8 + 0.35 * n3), dusty);
+		// Pebbles + small-scale grit.
+		col *= 0.7 + 0.45 * n2;
+		col = mix(col, col * 0.55, smoothstep(0.7, 0.85, value_noise(wpos * 2.2)));
 	} else if (layer == 1) {
 		col = mix(vec3(0.46, 0.20, 0.13), vec3(0.70, 0.38, 0.18), n2);
 		col = mix(col, col * 0.7, band);

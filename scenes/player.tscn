@@ -83,8 +83,8 @@ disable_receive_shadows = true
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_beam"]
 material = SubResource("Mat_beam")
-top_radius = 0.05
-bottom_radius = 0.05
+top_radius = 0.018
+bottom_radius = 0.03
 height = 1.0
 radial_segments = 8
 rings = 1

@@ -35,6 +35,7 @@ var _nodes: Dictionary = {}        # Vector3i -> MeshInstance3D
 var _shapes: Dictionary = {}       # Vector3i -> CollisionShape3D
 var _dirty: Dictionary = {}        # Vector3i -> true (needs remesh)
 var _material: ShaderMaterial
+var _craters: Array = []           # [dir: Vector3, radius: float, depth: float]
 
 
 ## Collision layer bit used only by the planet (ground raycasts ignore ships etc).
@@ -51,6 +52,14 @@ func _ready() -> void:
 	_noise.fractal_octaves = 3
 	_material = ShaderMaterial.new()
 	_material.shader = LAYER_SHADER
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99
+	for i in 26:
+		var dir := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+		if dir.dot(foundation_dir.normalized()) > 0.93:
+			continue # keep the landing site flat
+		var cr := rng.randf_range(4.0, 11.0)
+		_craters.append([dir, cr, cr * rng.randf_range(0.18, 0.3)])
 	initial_volume = 4.0 / 3.0 * PI * (pow(radius, 3.0) - pow(core_radius(), 3.0))
 	_build_core()
 	for cx in range(GRID_MIN, GRID_MAX + 1):
@@ -203,9 +212,32 @@ func _update_gravity() -> void:
 
 # --- Density field ---------------------------------------------------------------
 
-func _base_density(p: Vector3) -> float:
-	var d := p.length() - radius + _noise.get_noise_3dv(p) * 1.4
+func _base_density(p: Vector3, craters: Array = []) -> float:
+	var r := p.length()
+	var d := r - radius + _noise.get_noise_3dv(p) * 1.4
+	if not craters.is_empty() and r > radius - 8.0:
+		var dir := p / r
+		for c: Array in craters:
+			# Distance along the surface from the crater center.
+			var t := dir.distance_to(c[0]) * radius / float(c[1])
+			if t < 1.35:
+				# Bowl below 1, raised rim just outside.
+				var bowl := float(c[2]) * (1.0 - t * t) if t < 1.0 else 0.0
+				var rim := float(c[2]) * 0.35 * exp(-pow((t - 1.05) / 0.15, 2.0))
+				d += bowl - rim
 	return clampf(d, -D_CLAMP, D_CLAMP)
+
+
+## Craters close enough to matter for a chunk.
+func _craters_near(origin: Vector3) -> Array:
+	var out: Array = []
+	var center := origin + Vector3.ONE * CHUNK * VOXEL * 0.5
+	var reach := sqrt(3.0) * 0.5 * CHUNK * VOXEL + 2.0
+	for c: Array in _craters:
+		var cp: Vector3 = (c[0] as Vector3) * radius
+		if cp.distance_to(center) < reach + float(c[1]) * 1.4:
+			out.append(c)
+	return out
 
 
 func _chunk_touches_surface(k: Vector3i) -> bool:
@@ -222,10 +254,11 @@ func _ensure_buffer(k: Vector3i) -> PackedFloat32Array:
 	var buf := PackedFloat32Array()
 	buf.resize(s * s * s)
 	var origin := Vector3(k) * CHUNK * VOXEL
+	var near := _craters_near(origin)
 	for z in s:
 		for y in s:
 			for x in s:
-				buf[(z * s + y) * s + x] = _base_density(origin + Vector3(x - 1, y - 1, z - 1) * VOXEL)
+				buf[(z * s + y) * s + x] = _base_density(origin + Vector3(x - 1, y - 1, z - 1) * VOXEL, near)
 	_buffers[k] = buf
 	return buf
 

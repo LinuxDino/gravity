@@ -89,6 +89,14 @@ func _on_session_started() -> void:
 			_dev_hole.call_deferred()
 		if "--dev-machines" in OS.get_cmdline_user_args():
 			_dev_machines.call_deferred()
+		if "--dev-drill" in OS.get_cmdline_user_args():
+			(func() -> void:
+				await get_tree().create_timer(0.3).timeout
+				var lp := player_by_peer(multiplayer.get_unique_id())
+				if lp:
+					lp.global_position = planet.surface_point(Vector3(0.45, 1, 0.25), 1.0)
+					lp.look_pitch = -0.75
+				Input.action_press("tool_primary")).call()
 		if "--dev-dig" in OS.get_cmdline_user_args():
 			(func() -> void:
 				# A crater down to the mantle and a sloped tunnel next to spawn.
