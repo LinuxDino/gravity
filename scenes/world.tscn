@@ -173,26 +173,26 @@ script = ExtResource("10_dyson")
 [node name="DysonSync" type="MultiplayerSynchronizer" parent="DysonSwarm"]
 replication_config = SubResource("SceneReplicationConfig_dyson")
 
-[node name="Players" type="Node3D" parent="."]
-
-[node name="Rocks" type="Node3D" parent="."]
-
-[node name="Buildings" type="Node3D" parent="."]
-
 [node name="BuildingSpawner" type="MultiplayerSpawner" parent="."]
 spawn_path = NodePath("../Buildings")
 
-[node name="Ships" type="Node3D" parent="."]
+[node name="Buildings" type="Node3D" parent="."]
 
 [node name="ShipSpawner" type="MultiplayerSpawner" parent="."]
 spawn_path = NodePath("../Ships")
 
+[node name="Ships" type="Node3D" parent="."]
+
 [node name="PlayerSpawner" type="MultiplayerSpawner" parent="."]
 spawn_path = NodePath("../Players")
+
+[node name="Players" type="Node3D" parent="."]
 
 [node name="RockSpawner" type="MultiplayerSpawner" parent="."]
 spawn_path = NodePath("../Rocks")
 spawn_limit = 400
+
+[node name="Rocks" type="Node3D" parent="."]
 
 [node name="Inventory" type="Node" parent="."]
 script = ExtResource("8_inv")
