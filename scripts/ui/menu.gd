@@ -86,7 +86,10 @@ func _ready() -> void:
 	add_child(credits)
 	credits.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
 
-	(host_steam if not host_steam.disabled else solo).grab_focus.call_deferred()
+	var first := host_steam if not host_steam.disabled else solo
+	(func() -> void:
+		if first.is_inside_tree():
+			first.grab_focus()).call_deferred()
 
 
 func _build_background() -> void:

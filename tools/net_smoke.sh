@@ -8,7 +8,7 @@ LOG=$(mktemp -d)
 "$GODOT" --headless --path . -- --host-enet --voice-test-tone --smoke-seconds=5 >"$LOG/host.txt" 2>&1 &
 HOST=$!
 sleep 2
-"$GODOT" --headless --path . -- --join-enet=127.0.0.1 --voice-test-tone --smoke-seconds=4 >"$LOG/client.txt" 2>&1 &
+"$GODOT" --headless --path . -- --join-enet=127.0.0.1 --voice-test-tone --smoke-mine --smoke-seconds=4 >"$LOG/client.txt" 2>&1 &
 CLIENT=$!
 wait $HOST $CLIENT
 grep -hE "ERROR|SCRIPT ERROR" "$LOG/host.txt" "$LOG/client.txt" | grep -v "ALSA\|audio" | head -20
@@ -25,6 +25,10 @@ for who in ("host", "client"):
     print(f"{who}: max players={players}, voice frames received={voice}")
     if players != 2: print(f"FAIL {who}: players={players}"); ok = False
     if voice <= 0: print(f"FAIL {who}: no voice received"); ok = False
+    tiles = min(r["tiles_alive"] for r in reports)
+    rocks = max(r["rocks"] for r in reports)
+    print(f"{who}: tiles alive (min)={tiles}, rocks seen (max)={rocks}")
+    if rocks <= 0: print(f"FAIL {who}: no rocks (client mining didn't reach the host or didn't sync)"); ok = False
 print("NET SMOKE: PASS" if ok else "NET SMOKE: FAIL")
 sys.exit(0 if ok else 1)
 PY

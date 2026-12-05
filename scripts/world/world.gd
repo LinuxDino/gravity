@@ -337,6 +337,8 @@ func _flash_hole(amount: float) -> void:
 # --- Smoke test reporting -----------------------------------------------------
 
 func _process(delta: float) -> void:
+	if _smoke_seconds > 0.0 and "--smoke-mine" in OS.get_cmdline_user_args():
+		_smoke_mine()
 	if _smoke_seconds > 0.0:
 		_smoke_seconds -= delta
 		_smoke_tick -= delta
@@ -346,6 +348,17 @@ func _process(delta: float) -> void:
 		if _smoke_seconds <= 0.0:
 			_print_smoke_report()
 			get_tree().quit()
+
+
+## Smoke test: walk off the foundation, look down and hold the mining beam.
+func _smoke_mine() -> void:
+	var p := get_tree().get_first_node_in_group("local_player") as Player
+	if p == null or p.has_meta("smoke_mining"):
+		return
+	p.set_meta("smoke_mining", true)
+	p.global_position = planet.surface_point(Vector3(-0.4, 1, 0.35), 1.0)
+	p.look_pitch = -1.3
+	Input.action_press("tool_primary")
 
 
 func _print_smoke_report() -> void:
