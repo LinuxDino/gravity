@@ -50,6 +50,8 @@ var _pause: PanelContainer
 var _invite_btn: Button
 var _net_label: Label
 var _res_labels: Dictionary = {}
+var _tip: Label
+var _tip_check: float = 0.0
 var _upg_panel: PanelContainer
 var _upg_rows: Dictionary = {}
 var _build_bar: HBoxContainer
@@ -87,6 +89,15 @@ func _ready() -> void:
 	_message.modulate.a = 0.0
 
 	_build_resources(root)
+	_tip = Label.new()
+	_tip.theme_type_variation = "HudLabel"
+	_tip.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(_tip)
+	_tip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_KEEP_WIDTH, 150)
+	_tip.offset_left = -420
+	_tip.offset_right = 420
 	_build_objective(root)
 	_build_crew(root)
 	_build_jetpack(root)
@@ -271,6 +282,13 @@ func _process(_delta: float) -> void:
 		return
 	var local := get_tree().get_first_node_in_group("local_player") as Player
 	_update_objective(world)
+	_tip_check -= _delta
+	if _tip_check <= 0.0 and local:
+		_tip_check = 0.25
+		var step := Tutorial.advance(Profile.tutorial_step, world, local)
+		if step != Profile.tutorial_step:
+			Profile.set_tutorial_step(step)
+		_tip.text = ("TIP: " + Tutorial.current_text(step)) if step < Tutorial.STEPS.size() else ""
 	for t: String in _res_labels:
 		var l := _res_labels[t] as Label
 		l.text = str(world.inventory.amount(t))

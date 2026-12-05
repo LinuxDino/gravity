@@ -16,6 +16,7 @@ const HATS: Array[String] = ["None", "Party Hat", "Chef Hat", "Propeller Cap", "
 const HAT_UNLOCKS := {3: "make your first black hole", 5: "eat 60% of a planet", 4: "finish a Dyson sphere"}
 
 var unlocked_hats: Array = []
+var tutorial_step: int = 0
 
 ## -1 color = use the slot color.
 var cosmetics: Dictionary = {"color": -1, "visor": 0, "helmet": 0, "hat": 1}
@@ -27,6 +28,12 @@ func _ready() -> void:
 		for k: String in cosmetics:
 			cosmetics[k] = int(cfg.get_value("cosmetics", k, cosmetics[k]))
 		unlocked_hats = cfg.get_value("unlocks", "hats", [])
+		tutorial_step = int(cfg.get_value("tutorial", "step", 0))
+
+
+func set_tutorial_step(step: int) -> void:
+	tutorial_step = step
+	_save()
 
 
 func hat_unlocked(i: int) -> bool:
@@ -53,6 +60,7 @@ func _save() -> void:
 	for k: String in cosmetics:
 		cfg.set_value("cosmetics", k, cosmetics[k])
 	cfg.set_value("unlocks", "hats", unlocked_hats)
+	cfg.set_value("tutorial", "step", tutorial_step)
 	cfg.save(PATH)
 
 
