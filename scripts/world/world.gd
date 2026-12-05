@@ -101,6 +101,23 @@ func _on_session_started() -> void:
 					lp.global_position = planet.surface_point(Vector3(0.45, 1, 0.25), 1.0)
 					lp.look_pitch = -0.75
 				Input.action_press("tool_primary")).call()
+		if "--dev-pause" in OS.get_cmdline_user_args():
+			(func() -> void: hud.call("_set_paused_menu", true)).call_deferred()
+		if "--dev-upgrades" in OS.get_cmdline_user_args():
+			(func() -> void:
+				inventory.from_dict({"rock": 80, "metal": 40, "crystal": 12, "plate": 4, "circuit": 3, "thruster": 1})
+				var up := hud.get("_upg_panel") as Control
+				up.visible = true
+				WorldHud.menu_open = true).call_deferred()
+		if "--dev-build" in OS.get_cmdline_user_args():
+			(func() -> void:
+				await get_tree().create_timer(0.3).timeout
+				inventory.from_dict({"rock": 60, "metal": 20, "crystal": 6})
+				var lp := player_by_peer(multiplayer.get_unique_id())
+				if lp:
+					lp.look_pitch = -0.4
+					lp.build.set_active(true)
+					lp.build.index = 2).call()
 		if "--dev-dig" in OS.get_cmdline_user_args():
 			(func() -> void:
 				# A crater down to the mantle and a sloped tunnel next to spawn.

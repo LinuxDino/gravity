@@ -87,6 +87,7 @@ var _invite_btn: Button
 var _session_label: Label
 var _upg_panel: PanelContainer
 var _upg_rows: Dictionary = {}
+var _dim: ColorRect
 
 
 func _ready() -> void:
@@ -101,6 +102,12 @@ func _ready() -> void:
 	_build_objective()
 	_build_bottom()
 	_build_build_strip()
+	_dim = ColorRect.new()
+	_dim.color = Color(0.027, 0.024, 0.059, 0.55)
+	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dim.visible = false
+	add_child(_dim)
 	_build_pause()
 	_build_upgrades()
 	InputSetup.device_changed.connect(func(_p: bool) -> void:
@@ -414,6 +421,9 @@ func _process(delta: float) -> void:
 	_update_people(world, local)
 	_update_bottom(world, local, delta)
 	_update_tip(world, local, delta)
+	var menu := _pause.visible or _upg_panel.visible or menu_open
+	_dim.visible = menu
+	_root.modulate.a = move_toward(_root.modulate.a, 0.25 if menu else 1.0, delta * 6.0)
 	if _upg_panel.visible:
 		_update_upgrades(world)
 	if _pause.visible:

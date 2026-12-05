@@ -61,7 +61,21 @@ func ui_sound(stream: AudioStream, pitch: float = 1.0) -> void:
 	_ui.play()
 
 
+var _label_font: FontVariation
+
+
 func _on_node_added(node: Node) -> void:
+	# 3D labels get the brand display font + a soft outline (design brief).
+	if node is Label3D and (node as Label3D).font == null:
+		if _label_font == null:
+			_label_font = FontVariation.new()
+			_label_font.base_font = load("res://assets/fonts/Fredoka-Variable.ttf")
+			_label_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600}
+		var l := node as Label3D
+		l.font = _label_font
+		l.outline_modulate = Color(0.08, 0.06, 0.12, 0.85)
+		if l.outline_size < 8:
+			l.outline_size = 8
 	if node is BaseButton:
 		var b := node as BaseButton
 		b.focus_entered.connect(func() -> void: ui_sound(UI_FOCUS, randf_range(0.95, 1.05)))

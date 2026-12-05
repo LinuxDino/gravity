@@ -27,7 +27,7 @@ var preview_ok: bool = true:
 	set(v):
 		preview_ok = v
 		if _ghost_mat:
-			_ghost_mat.albedo_color = Color(0.3, 1.0, 0.5, 0.35) if v else Color(1.0, 0.3, 0.3, 0.35)
+			_ghost_mat.albedo_color = Color(0.37, 0.89, 0.48, 0.16) if v else Color(1.0, 0.35, 0.37, 0.18)
 
 var _ghost_mat: StandardMaterial3D
 var _mats: Dictionary = {}
@@ -49,7 +49,7 @@ func _ready() -> void:
 		_ghost_mat = StandardMaterial3D.new()
 		_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_ghost_mat.albedo_color = Color(0.3, 1.0, 0.5, 0.35)
+		_ghost_mat.albedo_color = Color(0.37, 0.89, 0.48, 0.16)
 		_ghost_mat.no_depth_test = false
 	else:
 		add_to_group("buildings")
