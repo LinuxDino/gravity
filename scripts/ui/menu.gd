@@ -147,9 +147,18 @@ func _build_footer() -> void:
 	add_child(f)
 	f.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 32)
 	f.offset_left = 120
-	var v := UIKit.label("build M8  ·  universe-grade snacks", "HintLabel")
-	add_child(v)
-	v.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 32)
+	# Console-style hints (device-aware chips) + build tag.
+	var right := UIKit.hbox(24)
+	right.add_child(UIKit.prompt("ui_accept", "Select"))
+	right.add_child(UIKit.prompt("ui_cancel", "Back"))
+	right.add_child(UIKit.label("build M8  ·  universe-grade snacks", "HintLabel"))
+	add_child(right)
+	right.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 32)
+	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	right.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	InputSetup.device_changed.connect(func(_pad: bool) -> void:
+		if is_instance_valid(right):
+			UIKit.refresh_chips(right))
 
 
 # --- Modals -------------------------------------------------------------------------

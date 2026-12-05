@@ -47,6 +47,13 @@ static func default_bindings() -> Dictionary:
 
 
 static func register_actions() -> void:
+	# Menus: make sure A / B confirm and go back on every pad.
+	for pair: Array in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var jb := InputEventJoypadButton.new()
+		jb.button_index = pair[1]
+		jb.device = -1
+		if InputMap.has_action(pair[0]) and not InputMap.action_has_event(pair[0], jb):
+			InputMap.action_add_event(pair[0], jb)
 	var bindings := default_bindings()
 	for action: String in bindings:
 		if not InputMap.has_action(action):

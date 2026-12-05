@@ -205,7 +205,8 @@ static func _key_name(ev: InputEvent) -> String:
 			MOUSE_BUTTON_RIGHT: return "RMB"
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN: return "WHEEL"
 		return "MOUSE"
-	var k := OS.get_keycode_string((ev as InputEventKey).physical_keycode).to_upper()
+	var key := ev as InputEventKey
+	var k := OS.get_keycode_string(key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode).to_upper()
 	return {"ESCAPE": "ESC", "BRACKETLEFT": "[", "BRACKETRIGHT": "]"}.get(k, k)
 
 
