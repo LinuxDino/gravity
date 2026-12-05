@@ -10,9 +10,15 @@ const COLORS: Array = [
 	[Color(0.20, 0.32, 0.40), Color(0.08, 0.12, 0.18)], # deep core
 	[Color(0.50, 0.45, 0.40), Color(0.25, 0.22, 0.24)], # asteroid
 	[Color(0.75, 0.75, 0.78), Color(0.40, 0.40, 0.45)], # moon
+	[Color(0.35, 0.55, 0.75), Color(0.25, 0.45, 0.30)], # planetoid
+	[Color(1.0, 0.85, 0.5), Color(1.0, 0.5, 0.15)], # star
+	[Color(0.05, 0.05, 0.05), Color(0.0, 0.0, 0.0)], # rogue hole (hidden mesh)
 ]
 const LAYER_ASTEROID := 3
 const LAYER_MOON := 4
+const LAYER_PLANETOID := 5
+const LAYER_STAR := 6
+const LAYER_ROGUE := 7
 const ROCK_SHADER := preload("res://shaders/asteroid.gdshader")
 const LAYER_ROCK := 4
 const MASK_ROCK := 1 | 4
@@ -36,7 +42,24 @@ func _ready() -> void:
 	mass = rock_mass * 5.0
 	_mesh.scale = Vector3.ONE * size
 	(_shape.shape as SphereShape3D).radius = size * 0.85
-	if layer == LAYER_MOON:
+	if layer == LAYER_STAR:
+		_mesh.set_instance_shader_parameter("heat", 1.0)
+		var light := OmniLight3D.new()
+		light.light_color = Color(1.0, 0.8, 0.5)
+		light.light_energy = 8.0
+		light.omni_range = size * 12.0
+		add_child(light)
+		add_to_group("stars")
+	if layer == LAYER_ROGUE:
+		_mesh.visible = false
+		var rogue := (load("res://scenes/black_hole.tscn") as PackedScene).instantiate() as BlackHole
+		rogue.name = "RogueHole"
+		rogue.mass = 1.0
+		add_child(rogue)
+		rogue.remove_from_group(Gravity.GROUP) # visual only
+	if layer >= LAYER_PLANETOID:
+		add_to_group("deliveries")
+	if layer == LAYER_MOON or layer == LAYER_PLANETOID or layer == LAYER_STAR:
 		var smooth := (_mesh.mesh as SphereMesh).duplicate() as SphereMesh
 		smooth.radial_segments = 40
 		smooth.rings = 20

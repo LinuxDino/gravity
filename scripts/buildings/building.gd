@@ -12,6 +12,8 @@ const SCRIPTS := {
 	"launchpad": "res://scripts/buildings/launch_pad.gd",
 	"collector": "res://scripts/buildings/collector.gd",
 	"uplink": "res://scripts/buildings/uplink.gd",
+	"dronebay": "res://scripts/buildings/drone_bay.gd",
+	"beacon": "res://scripts/buildings/beacon.gd",
 }
 
 @export var building_id: int = 0

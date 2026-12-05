@@ -27,6 +27,8 @@ const BUILD_ICONS := {
 	"launchpad": preload("res://assets/icons/crane_delapouite.svg"),
 	"collector": preload("res://assets/icons/lightning-arc_lorc.svg"),
 	"uplink": preload("res://assets/icons/sun_lorc.svg"),
+	"dronebay": preload("res://assets/icons/delivery-drone_delapouite.svg"),
+	"beacon": preload("res://assets/icons/defense-satellite_delapouite.svg"),
 }
 const MSG_SOUND := preload("res://audio/ui/confirmation_002.ogg")
 
@@ -276,7 +278,7 @@ func _process(_delta: float) -> void:
 		l.visible = show
 		(l.get_parent().get_child(l.get_index() - 1) as Control).visible = show
 	_update_crew(world, local)
-	_net_label.text = Net.describe() + "   ·   Start / Esc: menu"
+	_net_label.text = "Universe #%d   ·   %s   ·   Start / Esc: menu" % [world.universe, Net.describe()]
 	if local:
 		_jet_bar.value = local.jetpack_fuel / local.jetpack_fuel_max
 		_jet_box.modulate.a = 1.0 if local.jetpack_fuel < local.jetpack_fuel_max - 0.01 else 0.35
@@ -296,6 +298,19 @@ func _update_objective(world: World) -> void:
 		var mood := "Starving!" if left < 30.0 else ("Hungry" if left < 120.0 else "Content")
 		var eaten := world.planet.eaten_fraction()
 		_obj_title.text = "Eat the planet!" if hole.mass > 0.8 else "Keep it fed!"
+		if world.dyson_done:
+			if world.overload_left >= 0.0:
+				_obj_title.text = "OVERLOAD"
+				_obj_text.text = "The singularity is unstable.\nBig Bang in %d s.\nEnjoy the view." % int(world.overload_left)
+				_obj_bar.value = 1.0 - world.overload_left / Balance.OVERLOAD_TIME
+				_obj_bar2.visible = false
+				return
+			_obj_title.text = "Feed it the galaxy"
+			_obj_text.text = "Galaxy fed: %d / %d t\nMergers: %d  ·  energy %+.1f/s\nDrones and the Delivery Beacon help. Hole mass %.2f" % [
+				int(world.galaxy_fed), int(Balance.GALAXY_GOAL), world.mergers, world.energy_rate, hole.mass]
+			_obj_bar.value = clampf(world.galaxy_fed / Balance.GALAXY_GOAL, 0.0, 1.0)
+			_obj_bar2.visible = false
+			return
 		if world.planet_goal_done:
 			_obj_title.text = "Build a Dyson sphere" if not world.dyson_done else "Dyson sphere online"
 			_obj_text.text = "Dyson panels: %d / %d  (Uplink + parts)\nAccretion: %.1f t/s  ·  energy %+.1f/s\nHole mass %.2f · %s" % [
@@ -520,6 +535,54 @@ func _update_upgrades_panel(world: World) -> void:
 		var b := row["button"] as Button
 		b.disabled = lvl >= Upgrades.MAX_LEVEL or not world.inventory.can_afford(c)
 		b.text = "MAXED" if lvl >= Upgrades.MAX_LEVEL else "Buy"
+
+
+## The Big Bang: white-out, then the credits.
+func show_ending(universe: int) -> void:
+	menu_open = true
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	var white := ColorRect.new()
+	white.color = Color(1, 1, 1, 0)
+	white.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(white)
+	var dark := ColorRect.new()
+	dark.color = Color(0.01, 0.0, 0.03, 0)
+	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(dark)
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	v.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	v.grow_vertical = Control.GROW_DIRECTION_BOTH
+	v.add_theme_constant_override("separation", 16)
+	v.modulate.a = 0.0
+	layer.add_child(v)
+	var title := Label.new()
+	title.theme_type_variation = "TitleLabel"
+	title.text = "THE BIG BANG"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	var body := Label.new()
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_theme_font_size_override("font_size", 22)
+	body.text = "You fed a black hole an entire galaxy.\nIt got indigestion. A new universe was born.\n\nSnack Corp thanks you for your service.\nYour paycheck is in the old universe.\n\nGame direction: Dino  ·  Built with Claude\nArt & sound: Kenney, game-icons.net, Synth-thetic, Centurion_of_war (see CREDITS.md)\n\nUniverse #%d is ready: \"Continue saved planet\" starts it with your upgrades." % (universe + 1)
+	v.add_child(body)
+	var btn := Button.new()
+	btn.text = "Back to the menu"
+	btn.custom_minimum_size = Vector2(320, 56)
+	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn.pressed.connect(func() -> void: Net.end_session("A new universe awaits."))
+	v.add_child(btn)
+	var tw := create_tween()
+	tw.tween_property(white, "color:a", 1.0, 1.5).set_ease(Tween.EASE_IN)
+	tw.tween_interval(1.0)
+	tw.tween_property(dark, "color:a", 1.0, 2.5)
+	tw.parallel().tween_property(white, "color:a", 0.0, 2.5)
+	tw.tween_property(v, "modulate:a", 1.0, 1.5)
+	tw.tween_callback(btn.grab_focus)
 
 
 func _lan_addresses() -> PackedStringArray:

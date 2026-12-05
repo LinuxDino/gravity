@@ -330,6 +330,12 @@ func _check_horizon() -> void:
 			respawn()
 			spaghettified.emit(self)
 		return
+	for st: Node in get_tree().get_nodes_in_group("stars"):
+		var star := st as Rock
+		if star.global_position.distance_to(global_position) < star.size * Balance.STAR_BURN:
+			respawn()
+			spaghettified.emit(self)
+			return
 	for src in get_tree().get_nodes_in_group(Gravity.GROUP):
 		var hole := src as BlackHole
 		if hole and hole.active and hole.distance_to_horizon(global_position) < maxf(0.3, hole.horizon_radius * 0.6):

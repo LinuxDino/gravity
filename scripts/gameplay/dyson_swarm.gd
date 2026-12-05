@@ -55,7 +55,7 @@ func slot_position(index: int) -> Vector3:
 
 
 func energy_rate(accretion: float) -> float:
-	return segments * Balance.SEGMENT_ENERGY * (1.0 + accretion * Balance.ACCRETION_BONUS)
+	return segments * Balance.SEGMENT_ENERGY * Balance.accretion_multiplier(accretion)
 
 
 func _process(delta: float) -> void:

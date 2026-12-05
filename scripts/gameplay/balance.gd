@@ -67,8 +67,35 @@ const BUILDINGS := {
 		"desc": "Beams energy out of the accretion disk."},
 	"uplink": {"name": "Dyson Uplink", "cost": {"plate": 6, "circuit": 4, "crystal": 10},
 		"desc": "Launches Dyson panels around the hole. One per planet."},
+	"dronebay": {"name": "Drone Bay", "cost": {"plate": 8, "circuit": 6, "thruster": 3},
+		"desc": "3 drones tow asteroids and rocks into the hole."},
+	"beacon": {"name": "Delivery Beacon", "cost": {"plate": 10, "circuit": 10, "crystal": 20},
+		"desc": "Orders planets, stars (and worse) from across the galaxy. Uses energy."},
 }
-const BUILD_ORDER: Array[String] = ["miner", "magnet", "cannon", "fabricator", "launchpad", "collector", "uplink"]
+const BUILD_ORDER: Array[String] = ["miner", "magnet", "cannon", "fabricator", "launchpad", "collector", "uplink", "dronebay", "beacon"]
+
+# --- Galaxy (Act 5-6) ----------------------------------------------------------
+const DRONES_PER_BAY := 3
+const DRONE_SPEED := 30.0
+const DRONE_RANGE := 600.0
+const DRONE_TOW_MASS := 120.0
+const DELIVERY_INTERVAL := 40.0
+const DELIVERY_ENERGY := 120
+const DELIVERY_DISTANCE := 900.0
+## What Snack Corp can deliver: [layer, mass, size, weight]
+const DELIVERIES := {
+	"planetoid": {"layer": 5, "mass": 1500.0, "size": 16.0, "weight": 5},
+	"star": {"layer": 6, "mass": 5000.0, "size": 22.0, "weight": 3},
+	"rogue_hole": {"layer": 7, "mass": 3000.0, "size": 2.0, "weight": 1},
+}
+## Galaxy-fed goal (rock mass swallowed after the Dyson sphere is online).
+const GALAXY_GOAL := 20000.0
+const HOLE_MAX_MASS_GALAXY := 9.0
+const MERGER_MASS := 1.5
+const MERGER_SHOCK := 40.0
+const OVERLOAD_TIME := 45.0
+## A star burns players who get this close (in star radii).
+const STAR_BURN := 2.2
 
 # --- Energy + Dyson sphere (Act 4) -------------------------------------------------
 ## Accretion rate = rock mass fed per second, averaged over this window.
@@ -78,6 +105,12 @@ const COLLECTOR_RANGE := 160.0
 const SEGMENT_ENERGY := 2.0
 ## Energy multiplier per unit of accretion rate (feed it faster = more power).
 const ACCRETION_BONUS := 0.25
+## Accretion counted for energy is capped (a swallowed star would break the economy).
+const ACCRETION_BONUS_CAP := 20.0
+
+
+static func accretion_multiplier(accretion: float) -> float:
+	return 1.0 + minf(accretion, ACCRETION_BONUS_CAP) * ACCRETION_BONUS
 ## Machines run this much faster while the team has energy, and burn it.
 const POWERED_BOOST := 2.0
 const MACHINE_ENERGY := 0.4

@@ -13,7 +13,7 @@ func host_tick(_delta: float) -> void:
 
 
 func energy_rate(accretion: float) -> float:
-	return Balance.COLLECTOR_ENERGY * (1.0 + accretion * Balance.ACCRETION_BONUS) if working else 0.0
+	return Balance.COLLECTOR_ENERGY * Balance.accretion_multiplier(accretion) if working else 0.0
 
 
 func _build_visuals() -> void:

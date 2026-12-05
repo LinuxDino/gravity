@@ -56,11 +56,11 @@ The vision changed on 2026-12-05 (planet start, first person, Dyson sphere). See
 - [x] Dyson Uplink launches panels onto three gyroscope rings around the hole; output tied to the feeding rate; goal 24 panels
 - [x] Energy powers automation: miners, cannons and fabricators run 2× while the team has energy
 
-## M7 — Galaxy + Ending (Acts 5–6)
-- [ ] Automation tier 2: drones, mass drivers, slingshot rings
-- [ ] Multiple systems: planets, stars, black hole mergers
-- [ ] Overload → Big Bang ending, credits
-- [ ] New Universe+ / endless mode
+## M7 — Galaxy + Ending (Acts 5–6) — built, waiting for playtest
+- [x] Automation tier 2: Drone Bay (drones tow asteroids/rocks into the hole). Mass drivers / slingshot rings parked in IDEAS.md
+- [x] "Multiple systems" as Snack Corp deliveries: planetoids, burning stars, rogue black holes (merger + gravitational-wave shockwave)
+- [x] Galaxy-fed meter → overload countdown → Big Bang ending + credits
+- [x] New Universe+: the next universe keeps upgrades (+1) and starting resources
 - **Gate:** a full run takes 4–6 hours and the pacing holds.
 
 ## M8 — Polish & Steam

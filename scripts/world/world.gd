@@ -35,6 +35,12 @@ var quake_done: bool = false
 var planet_goal_done: bool = false
 var _autosave_t: float = 60.0
 var dyson_done: bool = false
+## Galaxy act (host-authoritative, mirrored to clients through _galaxy_state).
+var galaxy_fed: float = 0.0
+var mergers: int = 0
+var overload_left: float = -1.0
+var ended: bool = false
+var universe: int = 1
 var _fed_log: Array = []      # [time, rock mass] of recent meals (host)
 var _energy_frac: float = 0.0
 ## Energy per second right now (host computes, HUD shows on the host;
@@ -90,6 +96,21 @@ func _on_session_started() -> void:
 				_activate_hole(compressor.intake_point() + compressor.global_basis.y * Balance.hover_height(6.0), 3.0)
 				hole.global_position = compressor.intake_point() + compressor.global_basis.y * Balance.hover_height(hole.horizon_radius)
 				dyson.segments = 30).call_deferred()
+		if "--dev-galaxy" in OS.get_cmdline_user_args():
+			(func() -> void:
+				planet_goal_done = true
+				dyson_done = true
+				hole.max_mass = Balance.HOLE_MAX_MASS_GALAXY
+				_activate_hole(compressor.intake_point() + compressor.global_basis.y * Balance.hover_height(6.0), 3.0)
+				hole.global_position = compressor.intake_point() + compressor.global_basis.y * Balance.hover_height(hole.horizon_radius)
+				dyson.segments = 30
+				order_delivery("star")
+				var st := rocks.get_child(rocks.get_child_count() - 1) as Rock
+				st.global_position = hole.global_position + Vector3(120, 30, 60)).call_deferred()
+		if "--dev-ending" in OS.get_cmdline_user_args():
+			(func() -> void:
+				await get_tree().create_timer(0.5).timeout
+				_big_bang()).call()
 		if "--dev-ship" in OS.get_cmdline_user_args():
 			_dev_ship.call_deferred()
 		if "--dev-pilot" in OS.get_cmdline_user_args():
@@ -174,6 +195,8 @@ func save_data() -> Dictionary:
 		"inventory": inventory.to_dict(),
 		"upgrades": upgrades.to_dict(),
 		"dyson": dyson.segments,
+		"galaxy": {"fed": galaxy_fed, "mergers": mergers},
+		"universe": universe,
 		"ship": SaveGame.vec_to_array(ships.get_child(0).global_position) if ships.get_child_count() > 0 else [],
 		"buildings": bs,
 		"milestones": {"quake": quake_done, "planet_goal": planet_goal_done},
@@ -181,7 +204,7 @@ func save_data() -> Dictionary:
 
 
 func save_game() -> bool:
-	if not multiplayer.is_server():
+	if not multiplayer.is_server() or ended:
 		return false
 	return SaveGame.write(save_data())
 
@@ -200,6 +223,12 @@ func load_game(d: Dictionary) -> void:
 	inventory.from_dict(d.get("inventory", {}))
 	upgrades.from_dict(d.get("upgrades", {}))
 	dyson.segments = int(d.get("dyson", 0))
+	universe = int(d.get("universe", 1))
+	var gx: Dictionary = d.get("galaxy", {})
+	galaxy_fed = float(gx.get("fed", 0.0))
+	mergers = int(gx.get("mergers", 0))
+	if mergers > 0:
+		hole.max_mass = Balance.HOLE_MAX_MASS_GALAXY
 	dyson_done = dyson.segments >= Balance.DYSON_GOAL
 	var ship_pos: Array = d.get("ship", [])
 	if ship_pos.size() == 3:
@@ -221,7 +250,10 @@ func load_game(d: Dictionary) -> void:
 			_next_building_id += 1
 			building_spawner.spawn({"id": _next_building_id, "type": String(b.get("type")), "tile": tile,
 				"pos": planet.to_global(planet.tile_top(tile))})
-	hud.show_message("Welcome back. The void missed you.", 4.0)
+	if universe > 1 and d.get("planet_removed", []).is_empty():
+		hud.show_message("UNIVERSE #%d\nSame job, new planet. Snack Corp kept your upgrades." % universe, 6.0)
+	else:
+		hud.show_message("Welcome back. The void missed you.", 4.0)
 
 
 # --- Players ----------------------------------------------------------------
@@ -675,6 +707,7 @@ func _physics_process(delta: float) -> void:
 		_autosave_t = 60.0
 		save_game()
 	_update_energy(delta)
+	_update_galaxy(delta)
 	_tidal_t -= delta
 	if _tidal_t <= 0.0:
 		_tidal_t = Balance.TIDAL_INTERVAL
@@ -729,6 +762,75 @@ func _update_energy(delta: float) -> void:
 		inventory.energy = maxi(inventory.energy + units, 0)
 
 
+# --- Galaxy act ---------------------------------------------------------------
+
+## Host: a Delivery Beacon ordered something.
+func order_delivery(kind: String) -> void:
+	var info: Dictionary = Balance.DELIVERIES[kind]
+	var dir := Vector3(randf_range(-1, 1), randf_range(-0.4, 0.6), randf_range(-1, 1)).normalized()
+	var pos := hole.global_position + dir * Balance.DELIVERY_DISTANCE
+	var vel := -dir * 14.0
+	_next_rock_id += 1
+	rock_spawner.spawn({"id": _next_rock_id, "pos": pos, "vel": vel, "layer": int(info["layer"]),
+		"mass": float(info["mass"]), "size": float(info["size"])})
+	_milestone.rpc("order_" + kind)
+
+
+@rpc("authority", "call_local", "reliable")
+func _galaxy_state(fed: float, merged: int, overload: float) -> void:
+	galaxy_fed = fed
+	mergers = merged
+	overload_left = overload
+
+
+@rpc("authority", "call_local", "reliable")
+func _merger_fx(at: Vector3) -> void:
+	hole.flash(4.0)
+	effects.play_at("collapse", at)
+	effects.play_at("boom", at)
+	var lp := get_tree().get_first_node_in_group("local_player") as Player
+	if lp:
+		lp.add_shake(1.5)
+		if lp.vehicle == null:
+			lp.velocity += (lp.global_position - at).normalized() * Balance.MERGER_SHOCK
+	hud.show_message("BLACK HOLE MERGER!\nGravitational waves detected. Somewhere, a physicist is crying happy tears.", 6.0)
+
+
+func _update_galaxy(delta: float) -> void:
+	if ended:
+		return
+	if overload_left < 0.0 and galaxy_fed >= Balance.GALAXY_GOAL:
+		overload_left = Balance.OVERLOAD_TIME
+		_galaxy_state.rpc(galaxy_fed, mergers, overload_left)
+		_milestone.rpc("overload")
+	if overload_left >= 0.0:
+		var before := int(overload_left)
+		overload_left -= delta
+		hole.flash(delta * 2.0 * (1.0 + (Balance.OVERLOAD_TIME - overload_left) / 10.0))
+		if int(overload_left) != before:
+			_galaxy_state.rpc(galaxy_fed, mergers, overload_left)
+		if overload_left <= 0.0:
+			_big_bang.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func _big_bang() -> void:
+	ended = true
+	if multiplayer.is_server():
+		_write_new_universe_save()
+	effects.play_at("collapse", hole.global_position)
+	hud.show_ending(universe)
+
+
+## The next universe: fresh planet, keep some progress as a bonus.
+func _write_new_universe_save() -> void:
+	var bonus := {}
+	for k: String in Upgrades.KEYS:
+		bonus[k] = mini(upgrades.level(k) + 1, Upgrades.MAX_LEVEL)
+	SaveGame.write({"universe": universe + 1, "upgrades": bonus,
+		"inventory": {"rock": 40 * universe, "metal": 20 * universe, "crystal": 10 * universe}})
+
+
 func _check_milestones() -> void:
 	if not dyson_done and dyson.segments >= Balance.DYSON_GOAL:
 		dyson_done = true
@@ -766,9 +868,17 @@ func _milestone(what: String) -> void:
 			hud.show_message("PLANETQUAKE!\nThe crust is giving up. Snack Corp calls this 'progress'.", 5.0)
 		"ship":
 			hud.show_message("THE SHIP IS READY!\nIt's held together with tape and optimism.\nWalk up and press Y / E to board.", 6.0)
+		"overload":
+			hud.show_message("WARNING: SINGULARITY OVERLOAD\nThe hole has eaten too much galaxy. Snack Corp recommends: panic, gracefully.", 7.0)
+		"order_planetoid":
+			hud.show_message("Delivery incoming: one (1) planet. Please sign here.", 4.0)
+		"order_star":
+			hud.show_message("Delivery incoming: a STAR. Do not touch. Seriously.", 4.0)
+		"order_rogue_hole":
+			hud.show_message("Delivery incoming: ...another black hole?! Brace for merger.", 5.0)
 		"dyson":
 			dyson_done = true
-			hud.show_message("DYSON SPHERE ONLINE!\nSnack Corp's stock price just tripled.\nNext: the rest of the galaxy. (Coming in M7)", 7.0)
+			hud.show_message("DYSON SPHERE ONLINE!\nSnack Corp's stock price just tripled.\nNext: feed it the galaxy. Build a Drone Bay and a Delivery Beacon.", 7.0)
 		"planet_goal":
 			planet_goal_done = true
 			hole.max_mass = Balance.HOLE_MAX_MASS_SPACE
@@ -817,9 +927,13 @@ func _update_rock_sinks() -> void:
 			if dist < reach and r.holder == 0:
 				r.apply_central_force(to_hole / dist * Balance.ROCK_PULL * r.mass * (1.0 - dist / reach + 0.2))
 			r.set_heat(1.0 - clampf(dist / (hole.horizon_radius * 8.0), 0.0, 1.0))
-			if dist < maxf(hole.horizon_radius * 1.5, 1.2):
+			if dist < maxf(hole.horizon_radius * 1.5, 1.2) + (r.size * 0.5 if r.layer >= Rock.LAYER_PLANETOID else 0.0):
 				_eat_rock(r)
 				continue
+			if r.layer >= Rock.LAYER_PLANETOID:
+				# Snack Corp's delivery tractor steers orders into the hole.
+				var lateral := r.linear_velocity - to_hole / dist * r.linear_velocity.dot(to_hole / dist)
+				r.apply_central_force((to_hole / dist * 4.0 - lateral * 0.5) * r.mass)
 		if charging and r.holder == 0:
 			var to_core := intake - r.global_position
 			var dc := to_core.length()
@@ -834,6 +948,22 @@ func _update_rock_sinks() -> void:
 func _eat_rock(r: Rock) -> void:
 	hole.feed(Balance.feed_gain(r.rock_mass, hole.mass))
 	_fed_log.append([Time.get_ticks_msec() / 1000.0, r.rock_mass])
+	if dyson_done and not ended:
+		galaxy_fed += r.rock_mass
+		_galaxy_state.rpc(galaxy_fed, mergers, overload_left)
+	if r.layer == Rock.LAYER_ROGUE:
+		mergers += 1
+		hole.max_mass = Balance.HOLE_MAX_MASS_GALAXY
+		hole.mass = minf(hole.mass + Balance.MERGER_MASS, hole.max_mass)
+		_merger_fx.rpc(hole.global_position)
+		for n: Node in rocks.get_children():
+			var rr := n as Rock
+			if rr and rr != r:
+				var away := (rr.global_position - hole.global_position).normalized()
+				rr.linear_velocity += away * Balance.MERGER_SHOCK * 0.5
+	elif r.layer == Rock.LAYER_STAR:
+		_flash_hole.rpc(3.0)
+		effects.play_at.rpc("boom", hole.global_position)
 	effects.play_at.rpc("gulp", r.global_position)
 	_flash_hole.rpc(0.4)
 	_free_rock(r)

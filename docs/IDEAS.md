@@ -13,3 +13,6 @@ Not in scope yet. Add ideas here instead of building them.
 - The ship that dropped you returns at the end to collect the energy (story hook)
 - Tidal-force "shield" upgrade so you can stand closer to the hole
 - Planet cracking event: a big earthquake/rupture when the core layer is exposed
+- Mass drivers and gravity-slingshot rings (tier-2 automation beyond drones)
+- Real multi-system map (fly to other star systems instead of ordering deliveries)
+- Pulsar delivery: a spinning beam you must dodge
