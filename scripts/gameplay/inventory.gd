@@ -6,8 +6,9 @@ extends Node
 signal changed
 
 const RAW_TYPES: Array[String] = ["rock", "metal", "crystal"]
-const PART_TYPES: Array[String] = ["plate", "circuit", "thruster"]
-const TYPES: Array[String] = ["rock", "metal", "crystal", "plate", "circuit", "thruster", "energy"]
+const ORE_TYPES: Array[String] = ["copper", "gold"]
+const PART_TYPES: Array[String] = ["plate", "circuit", "thruster", "wire"]
+const TYPES: Array[String] = ["rock", "metal", "crystal", "plate", "circuit", "thruster", "energy", "copper", "gold", "wire"]
 ## Which resource each planet layer gives.
 const LAYER_RESOURCE: Array[String] = ["rock", "metal", "crystal", "metal", "crystal"]
 
@@ -38,6 +39,18 @@ const LAYER_RESOURCE: Array[String] = ["rock", "metal", "crystal", "metal", "cry
 @export var energy: int = 0:
 	set(v):
 		energy = v
+		changed.emit()
+@export var copper: int = 0:
+	set(v):
+		copper = v
+		changed.emit()
+@export var gold: int = 0:
+	set(v):
+		gold = v
+		changed.emit()
+@export var wire: int = 0:
+	set(v):
+		wire = v
 		changed.emit()
 
 

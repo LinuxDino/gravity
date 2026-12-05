@@ -37,6 +37,8 @@ const LAYER_LOOK: Array = [
 static var _materials: Array[ShaderMaterial] = []
 
 var layer: int = 0
+## "" = plain layer rock; "copper" / "gold" = ore chunk (different look + pocket type).
+var ore: String = ""
 var rock_mass: float = 1.0
 var size: float = 1.0
 var holder: int = 0 ## peer holding it (host side), 0 = free
@@ -76,7 +78,7 @@ func _ready() -> void:
 		smooth.radial_segments = 40
 		smooth.rings = 20
 		_mesh.mesh = smooth
-	_mesh.material_override = material_for(layer)
+	_mesh.material_override = material_for_ore(ore) if ore != "" else material_for(layer)
 	_mesh.set_instance_shader_parameter("seed", seed_value)
 	if layer >= LAYER_ASTEROID:
 		linear_damp = 0.0 # keep orbiting
@@ -102,6 +104,25 @@ static func material_for(l: int) -> ShaderMaterial:
 			m.set_shader_parameter("speck_amount", look[3])
 			_materials.append(m)
 	return _materials[clampi(l, 0, _materials.size() - 1)]
+
+
+static var _ore_materials: Dictionary = {}
+
+## Ore chunks: copper = green patina with copper flecks, gold = pale quartz with glinting gold.
+static func material_for_ore(o: String) -> ShaderMaterial:
+	if not _ore_materials.has(o):
+		var m := ShaderMaterial.new()
+		m.shader = ROCK_SHADER
+		var gold := o == "gold"
+		m.set_shader_parameter("rock_color", Color(0.8, 0.78, 0.72) if gold else Color(0.3, 0.62, 0.52))
+		m.set_shader_parameter("rock_color_b", Color(0.5, 0.48, 0.45) if gold else Color(0.14, 0.34, 0.3))
+		m.set_shader_parameter("bumpiness", 0.25)
+		m.set_shader_parameter("vein_color", Color(1.0, 0.78, 0.25) if gold else Color(0.9, 0.48, 0.2))
+		m.set_shader_parameter("vein_amount", 1.0)
+		m.set_shader_parameter("vein_glow", 1.4 if gold else 0.5)
+		m.set_shader_parameter("speck_amount", 1.0)
+		_ore_materials[o] = m
+	return _ore_materials[o]
 
 
 func set_heat(h: float) -> void:

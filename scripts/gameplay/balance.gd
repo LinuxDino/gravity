@@ -13,6 +13,8 @@ const LAYERS: Array = [
 ]
 ## Ground closer than this to the compressor axis can't be dug ("Snack Corp foundation").
 const FOUNDATION_RADIUS := 9.0
+## Dug volume (m3) per ore chunk inside a copper/gold deposit (plain rock: ROCK_VOLUME).
+const ORE_VOLUME := 9.0
 
 # --- Digging (smooth voxel planet) -----------------------------------------------
 ## The drill carves a sphere this big every DIG_INTERVAL seconds.

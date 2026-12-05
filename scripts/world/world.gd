@@ -134,6 +134,16 @@ func _on_session_started() -> void:
 					lp.look_pitch = -0.4
 					lp.build.set_active(true)
 					lp.build.index = int(_dev_arg("--dev-build-index=", "2"))).call()
+		if "--dev-ore" in OS.get_cmdline_user_args():
+			# Print the surface outcrops nearest spawn (for screenshots/tests).
+			var sp := spawn_point(0)
+			var outs: Array = planet.ores.list.filter(func(d: Dictionary) -> bool:
+				return (d["pos"] as Vector3).length() > planet.radius - float(d["r"]))
+			outs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				return (a["pos"] as Vector3).distance_to(sp) < (b["pos"] as Vector3).distance_to(sp))
+			outs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["ore"] == "gold" and b["ore"] != "gold")
+			for d: Dictionary in outs.slice(0, 3):
+				print("DEV ore %s at %s r=%.1f" % [d["ore"], d["pos"], d["r"]])
 		if "--dev-rocks" in OS.get_cmdline_user_args():
 			(func() -> void:
 				# One rock from each planet layer, side by side in front of spawn.
@@ -457,7 +467,7 @@ func request_pocket(rock_name: String) -> void:
 		return
 	if r.holder != 0 and r.holder != id:
 		return
-	var type := Inventory.resource_for_layer(r.layer)
+	var type := r.ore if r.ore != "" else Inventory.resource_for_layer(r.layer)
 	inventory.add(type, Inventory.units_for(r.rock_mass))
 	effects.play_at.rpc("pocket", r.global_position)
 	_free_rock(r)
@@ -719,6 +729,19 @@ func _on_dug(center: Vector3, r: float, removed: float, layer: int) -> void:
 	if not multiplayer.is_server():
 		return
 	layer = clampi(layer, 0, 2)
+	var ore := planet.ore_at(center)
+	if ore != "":
+		# Inside a deposit: ore chunks come out faster than plain rock.
+		_ore_acc[ore] = float(_ore_acc.get(ore, 0.0)) + removed
+		var k := 0
+		while float(_ore_acc[ore]) >= Balance.ORE_VOLUME and k < 4:
+			_ore_acc[ore] = float(_ore_acc[ore]) - Balance.ORE_VOLUME
+			k += 1
+		if k > 0:
+			var up_o := (center - planet.global_position).normalized()
+			spawn_rocks(center + up_o * (r * 0.6), up_o, layer, k, ore)
+		_settle_t = minf(_settle_t, 0.2)
+		return
 	_dig_acc[layer] += removed
 	var n := 0
 	while _dig_acc[layer] >= Balance.ROCK_VOLUME and n < 4:
@@ -731,7 +754,10 @@ func _on_dug(center: Vector3, r: float, removed: float, layer: int) -> void:
 
 
 ## Host: spawn loose rocks of a layer, popping out along `normal`.
-func spawn_rocks(center: Vector3, normal: Vector3, layer: int, count: int) -> void:
+var _ore_acc: Dictionary = {}
+
+
+func spawn_rocks(center: Vector3, normal: Vector3, layer: int, count: int, ore: String = "") -> void:
 	if not multiplayer.is_server():
 		return
 	var info: Dictionary = Balance.LAYERS[clampi(layer, 0, 2)]
@@ -749,7 +775,7 @@ func spawn_rocks(center: Vector3, normal: Vector3, layer: int, count: int) -> vo
 		_next_rock_id += 1
 		rock_spawner.spawn({
 			"id": _next_rock_id, "pos": pos, "vel": vel, "layer": layer,
-			"mass": mass_each, "size": clampf(0.55 + mass_each * 0.25, 0.55, 1.6),
+			"mass": mass_each, "size": clampf(0.55 + mass_each * 0.25, 0.55, 1.6), "ore": ore,
 		})
 
 
@@ -758,6 +784,7 @@ func _spawn_rock(data: Variant) -> Node:
 	var r := ROCK_SCENE.instantiate() as Rock
 	r.name = "Rock%d" % int(d["id"])
 	r.layer = int(d["layer"])
+	r.ore = String(d.get("ore", ""))
 	r.rock_mass = float(d["mass"])
 	r.size = float(d["size"])
 	r.seed_value = float(int(d["id"]) % 97) * 0.31

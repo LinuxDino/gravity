@@ -35,6 +35,9 @@ var _nodes: Dictionary = {}        # Vector3i -> MeshInstance3D
 var _shapes: Dictionary = {}       # Vector3i -> CollisionShape3D
 var _dirty: Dictionary = {}        # Vector3i -> true (needs remesh)
 var _material: ShaderMaterial
+## Copper / gold deposits (same on every peer: fixed seed).
+var ores: OreDeposits
+var _mounds: Array = []  ## [pos, r, 0, true] entries mixed into the crater lists
 var _craters: Array = []           # [dir: Vector3, radius: float, depth: float]
 
 
@@ -53,6 +56,13 @@ func _ready() -> void:
 	_noise.fractal_octaves = 3
 	_material = ShaderMaterial.new()
 	_material.shader = LAYER_SHADER
+	ores = OreDeposits.generate(radius, foundation_dir)
+	_material.set_shader_parameter("deposits", ores.shader_array())
+	_material.set_shader_parameter("deposit_count", mini(ores.list.size(), OreDeposits.MAX))
+	# Deposits that reach the surface bulge out as lumpy ore mounds.
+	for dep in ores.list:
+		if (dep["pos"] as Vector3).length() > radius - float(dep["r"]) * 0.6:
+			_mounds.append([dep["pos"], float(dep["r"]), 0.0, true])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 99
 	for i in 26:
@@ -100,6 +110,11 @@ func _process(_delta: float) -> void:
 
 
 # --- Queries ------------------------------------------------------------------
+
+## Ore at a world point ("" = plain rock).
+func ore_at(world_pos: Vector3) -> String:
+	return ores.ore_at(to_local(world_pos)) if ores else ""
+
 
 func core_radius() -> float:
 	return float(Balance.LAYERS[Balance.LAYERS.size() - 1]["inner"])
@@ -313,6 +328,11 @@ func _base_density(p: Vector3, craters: Array = []) -> float:
 	if not craters.is_empty() and r > radius - 8.0:
 		var dir := p / r
 		for c: Array in craters:
+			if c.size() == 4:
+				# Ore mound: a lumpy boulder of the deposit poking out.
+				var sd := p.distance_to(c[0]) - float(c[1]) + _noise.get_noise_3dv(p * 3.0) * 0.5
+				d = minf(d, sd)
+				continue
 			# Distance along the surface from the crater center.
 			var t := dir.distance_to(c[0]) * radius / float(c[1])
 			if t < 1.35:
@@ -332,6 +352,9 @@ func _craters_near(origin: Vector3) -> Array:
 		var cp: Vector3 = (c[0] as Vector3) * radius
 		if cp.distance_to(center) < reach + float(c[1]) * 1.4:
 			out.append(c)
+	for m: Array in _mounds:
+		if (m[0] as Vector3).distance_to(center) < reach + float(m[1]) + 1.0:
+			out.append(m)
 	return out
 
 

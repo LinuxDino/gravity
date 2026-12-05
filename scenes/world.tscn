@@ -89,6 +89,15 @@ properties/5/replication_mode = 2
 properties/6/path = NodePath(".:energy")
 properties/6/spawn = true
 properties/6/replication_mode = 2
+properties/7/path = NodePath(".:copper")
+properties/7/spawn = true
+properties/7/replication_mode = 2
+properties/8/path = NodePath(".:gold")
+properties/8/spawn = true
+properties/8/replication_mode = 2
+properties/9/path = NodePath(".:wire")
+properties/9/spawn = true
+properties/9/replication_mode = 2
 
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_upg"]
 properties/0/path = NodePath(".:mining")

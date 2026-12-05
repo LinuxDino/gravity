@@ -113,3 +113,37 @@ func test_quake_rips_ground_and_gravity_weakens() -> void:
 	assert_true(w.planet.surface_gravity < g0, "gravity weaker")
 	assert_true(w.quake_done, "milestone recorded")
 	Net.end_session()
+
+
+func test_ore_deposits_are_deterministic_and_dig_out_as_ore() -> void:
+	var a := OreDeposits.generate(60.0, Vector3.UP)
+	var b := OreDeposits.generate(60.0, Vector3.UP)
+	assert_true(a.list.size() >= 30, "plenty of deposits (%d)" % a.list.size())
+	assert_eq(a.list.size(), b.list.size(), "same count on every peer")
+	assert_true((a.list[0]["pos"] as Vector3).is_equal_approx(b.list[0]["pos"]), "same positions on every peer")
+	var w: World = await _world()
+	var dep: Dictionary = {}
+	for d: Dictionary in w.planet.ores.list:
+		if d["ore"] == "copper":
+			dep = d
+			break
+	assert_true(not dep.is_empty(), "there is copper")
+	var c: Vector3 = w.planet.to_global(dep["pos"])
+	assert_eq(w.planet.ore_at(c), "copper", "center reads as copper")
+	var before := w.rocks.get_child_count()
+	for i in 6:
+		w.planet.dig(c + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)), 1.6)
+	await _frames(3)
+	var ore_rocks := 0
+	for n: Node in w.rocks.get_children():
+		if (n as Rock).ore == "copper":
+			ore_rocks += 1
+	assert_true(ore_rocks >= 1, "digging a deposit spits copper chunks (%d, rocks %d -> %d)" % [ore_rocks, before, w.rocks.get_child_count()])
+	for n: Node in w.rocks.get_children():
+		if (n as Rock).ore == "copper":
+			(w.players.get_child(0) as Player).global_position = (n as Rock).global_position + Vector3(0, 1, 0)
+			w.request_pocket(String(n.name))
+			break
+	await _frames(2)
+	assert_true(w.inventory.copper > 0, "pocketing copper ore adds copper (%d)" % w.inventory.copper)
+	Net.end_session()

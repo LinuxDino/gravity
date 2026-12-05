@@ -15,11 +15,15 @@ const RES_ICONS := {
 	"circuit": preload("res://assets/icons/gears_lorc.svg"),
 	"thruster": preload("res://assets/icons/rocket_lorc.svg"),
 	"energy": preload("res://assets/icons/energise_lorc.svg"),
+	"copper": preload("res://assets/icons/stone-pile_delapouite.svg"),
+	"gold": preload("res://assets/icons/crystal-bars_lorc.svg"),
+	"wire": preload("res://assets/icons/lightning-arc_lorc.svg"),
 }
 const RES_COLORS := {
 	"rock": Color("#C2B6AE"), "metal": Color("#9FB8D6"), "crystal": Color("#6FF2D6"),
 	"plate": Color("#E6C38A"), "circuit": Color("#9BE564"), "thruster": Color("#FF9B6A"),
 	"energy": Color("#B79CFF"),
+	"copper": Color("#E08A4C"), "gold": Color("#FFD15C"), "wire": Color("#F2A65A"),
 }
 const BUILD_ICONS := {
 	"miner": preload("res://assets/icons/drill_lorc.svg"),

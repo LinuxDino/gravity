@@ -10,6 +10,10 @@ uniform float r_surface = 60.0;
 uniform float r_mantle = 54.0;
 uniform float r_deep = 45.0;
 uniform float r_core = 36.0;
+// Ore deposits (OreDeposits.shader_array): xyz center (planet-local), w = radius + 100 * ore.
+// Ore 0 = copper, 1 = gold.
+uniform vec4 deposits[48];
+uniform int deposit_count = 0;
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -76,6 +80,37 @@ void fragment() {
 		emit = vec3(0.7, 0.2, 1.0) * (0.5 + 1.2 * swirl);
 		rough = 0.2;
 		metal = 0.3;
+	}
+	// Ore deposits: copper (green patina + copper nuggets), gold (pale quartz + glinting nuggets).
+	if (force_layer < 0) {
+		float wob = value_noise(wpos * 1.3) - 0.5;
+		for (int i = 0; i < deposit_count; i++) {
+			vec4 d = deposits[i];
+			float ore = floor(d.w / 100.0);
+			float rad = d.w - ore * 100.0;
+			float dist = length(rel - d.xyz) + wob * rad * 0.35;
+			float inside = 1.0 - smoothstep(rad * 1.0, rad * 1.25, dist);
+			if (inside <= 0.0) {
+				continue;
+			}
+			float nug = smoothstep(0.58, 0.66, tri_noise(wpos, wnrm, 1.8));
+			if (ore < 0.5) {
+				vec3 matrix_col = mix(vec3(0.16, 0.42, 0.38), vec3(0.28, 0.6, 0.5), n3);
+				vec3 ore_col = mix(matrix_col, vec3(0.86, 0.46, 0.22), nug);
+				col = mix(col, ore_col, inside);
+				metal = mix(metal, 0.85, nug * inside);
+				rough = mix(rough, 0.3, nug * inside);
+				emit += vec3(0.9, 0.45, 0.15) * nug * inside * 0.25;
+			} else {
+				vec3 matrix_col = mix(vec3(0.62, 0.6, 0.56), vec3(0.82, 0.8, 0.74), n3);
+				vec3 ore_col = mix(matrix_col, vec3(1.0, 0.78, 0.25), nug);
+				col = mix(col, ore_col, inside);
+				metal = mix(metal, 1.0, nug * inside);
+				rough = mix(rough, 0.18, nug * inside);
+				float glint = step(0.97, value_noise(wpos * 9.0)) * (0.5 + 0.5 * sin(TIME * 3.0 + wpos.x * 7.0));
+				emit += vec3(1.0, 0.8, 0.3) * (nug * 0.35 + glint * 2.0) * inside;
+			}
+		}
 	}
 	// Micro-relief: bend the normal with small-scale noise (cheap bumps/grit).
 	float e = 0.15;
