@@ -405,3 +405,11 @@ Consistency tip: if `mass_param` (= G·M in game units) and `rs` are both tunabl
 - E. Berti, V. Cardoso, A. O. Starinets, "Quasinormal modes of black holes and black branes", CQG 26, 163001 (2009) (QNM frequencies). https://arxiv.org/abs/0905.2975
 - G. B. Rybicki, A. P. Lightman, *Radiative Processes in Astrophysics* (I_ν/ν³ invariance, Eddington limit); S. Carroll, *Spacetime and Geometry*, ch. 5 (Schwarzschild geodesics, photon orbit equation). Lecture notes: https://arxiv.org/abs/gr-qc/9712019
 - Godot docs, AudioEffectPitchShift. https://docs.godotengine.org/en/stable/classes/class_audioeffectpitchshift.html
+
+---
+
+## Shader changes after this review (2026-12-05)
+- Disk temperature now uses the Novikov–Thorne profile with the inner-edge factor (`disk_temperature()`): zero at the ISCO, peak at about 4.1 r_s.
+- `disk_color()` is brightness-normalized; intensity is `g^4 · T^2.5` (bolometric beaming, no double counting of g).
+- Lensing fade starts at 0.7 R (was 0.55 R) and the influence sphere is 16 r_s (was 14 r_s), so outer deflection and Einstein arcs are closer to real.
+- Still a stylized choice: the analytic photon-ring glow and the visible-band color ramp.

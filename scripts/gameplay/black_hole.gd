@@ -29,7 +29,7 @@ const GM := 2800.0
 		if is_inside_tree():
 			_apply_size()
 ## Influence sphere radius in horizon radii (where lensing is computed).
-@export var influence_factor: float = 14.0
+@export var influence_factor: float = 16.0
 ## Pull on players/loose objects: Paczynski-Wiita gravity, a = k*mass/(r - rs)^2.
 ## (Game-tuned; scripted asteroid orbits use GM above.)
 @export var pull_per_mass: float = 600.0

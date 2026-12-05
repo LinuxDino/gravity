@@ -51,12 +51,22 @@ void vertex() {
 	cam_local = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 }
 
+// Blackbody-ish color for a (Doppler-shifted) temperature, brightness-
+// normalized: intensity is handled separately (no double counting).
 vec3 disk_color(float t) {
 	t = clamp(t, 0.0, 1.8);
-	vec3 c = mix(vec3(0.9, 0.12, 0.02), vec3(1.0, 0.42, 0.08), smoothstep(0.2, 0.5, t));
+	vec3 c = mix(vec3(1.0, 0.13, 0.02), vec3(1.0, 0.42, 0.08), smoothstep(0.2, 0.5, t));
 	c = mix(c, vec3(1.0, 0.80, 0.52), smoothstep(0.5, 0.95, t));
 	c = mix(c, vec3(0.72, 0.84, 1.25), smoothstep(1.05, 1.6, t));
-	return c * (0.25 + t);
+	return c / max(max(c.r, c.g), c.b);
+}
+
+// Novikov-Thorne / Shakura-Sunyaev profile with the inner-edge factor:
+// T ~ x^-3/4 (1 - x^-1/2)^1/4, x = r / r_in. Zero at the inner edge,
+// peak at x ~ 1.36 (about 4.1 rs for r_in = 3 rs). Normalized to peak 1.
+float disk_temperature(float rho) {
+	float x = max(rho / disk_inner, 1.0001);
+	return pow(x, -0.75) * pow(1.0 - inversesqrt(x), 0.25) / 0.488;
 }
 
 float disk_streaks(float rho, float a, float y) {
@@ -141,7 +151,7 @@ void fragment() {
 			// edge so there is no seam.
 			vec3 ph = p + v * dt * 0.5;
 			float rh = length(ph);
-			float fade = 1.0 - smoothstep(R * 0.55, R, rh);
+			float fade = 1.0 - smoothstep(R * 0.7, R, rh);
 			vec3 acc = -1.5 * h2 * ph / pow(rh, 5.0) * fade * lensing_strength;
 			v += acc * dt;
 			p = ph + v * dt * 0.5;
@@ -156,7 +166,7 @@ void fragment() {
 			if (rho > disk_inner * 0.8 && rho < disk_outer * 1.05 && abs(p.y) < 3.0 * H) {
 				float y = p.y / H;
 				float dens = exp(-y * y)
-					* smoothstep(disk_inner, disk_inner * 1.3, rho)
+					* smoothstep(disk_inner * 0.98, disk_inner * 1.05, rho)
 					* (1.0 - smoothstep(disk_outer * 0.55, disk_outer, rho));
 				dens *= disk_noise(p, rho);
 				// Doppler beaming + gravitational redshift.
@@ -166,8 +176,9 @@ void fragment() {
 				float gamma = inversesqrt(1.0 - beta * beta);
 				float dop = 1.0 / (gamma * (1.0 - beta * cos_t));
 				float g = dop * sqrt(max(1.0 - 1.0 / rho, 0.01));
-				float temp = pow(disk_inner / rho, 0.75);
-				vec3 e = disk_color(temp * g) * pow(g, 3.0) * disk_brightness * (1.0 + feed_glow);
+				float temp = disk_temperature(rho);
+				// Bolometric beaming g^4; emitted intensity rises steeply with T.
+				vec3 e = disk_color(temp * g) * pow(g, 4.0) * pow(temp, 2.5) * disk_brightness * 1.6 * (1.0 + feed_glow);
 				color += trans * e * dens * ds;
 				trans *= exp(-dens * ds * disk_opacity);
 			}
